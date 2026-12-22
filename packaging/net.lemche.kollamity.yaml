@@ -1,0 +1,45 @@
+# The kollamity Flatpak, built by tools/build-flatpak.sh. It brings its own Qt, in KDE's runtime, so it
+# does not depend on the Qt of the system it runs on.
+id: net.lemche.kollamity
+default-branch: stable
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: kollamity
+rename-icon: kollamity
+
+# No access to files: the desktop's own file chooser hands over the file that the user chooses.
+finish-args:
+  - --share=network  # the Ollama hosts, also those on this computer
+  - --share=ipc  # X11 needs it to draw quickly
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+
+modules:
+  - name: kollamity
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      env:
+        CARGO_HOME: /run/build/kollamity/cargo
+        CARGO_NET_OFFLINE: 'true'
+    build-commands:
+      - cargo build --locked --release -p kollamity
+      - python3 -I tools/third-party.py > THIRD-PARTY.txt
+      - install -D -m 0755 target/release/kollamity -t /app/bin
+      - install -D -m 0644 packaging/net.lemche.kollamity.desktop -t /app/share/applications
+      - install -D -m 0644 packaging/net.lemche.kollamity.metainfo.xml -t /app/share/metainfo
+      - install -D -m 0644 LICENSE THIRD-PARTY.txt -t /app/share/licenses/net.lemche.kollamity
+      - |
+        for size in 32 48 64 128 256 512; do
+          install -D -m 0644 packaging/icons/kollamity-$size.png /app/share/icons/hicolor/${size}x$size/apps/kollamity.png
+        done
+    sources:
+      - type: dir
+        path: ..
+        skip: [.git, dist, target]
+      # Every library in Cargo.lock, since the build has no network. Written by tools/flatpak-sources.py.
+      - ../target/flatpak/cargo-sources.json

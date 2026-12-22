@@ -1,0 +1,39 @@
+name: Flatpak
+
+# Builds the Flatpak from its manifest and opens it once. It publishes nothing.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and smoke-test Flatpak
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install flatpak-builder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq flatpak flatpak-builder appstream dbus
+      - name: Check the application's metadata
+        run: appstreamcli validate --no-net packaging/net.lemche.kollamity.metainfo.xml
+      - name: Build the Flatpak
+        # The runtime, SDK and Rust come from Flathub, which signs them.
+        run: INSTALL_DEPS=1 make flatpak
+      - name: Smoke-test the Flatpak
+        run: |
+          app=net.lemche.kollamity
+          flatpak install --user -y --noninteractive dist/*.flatpak
+          # No host answers there: the window opens and shows it as unreachable.
+          # shellcheck disable=SC2016
+          dbus-run-session -- timeout 120 flatpak run --user --env=QT_QPA_PLATFORM=offscreen --env=QT_QUICK_BACKEND=software \
+            --command=sh "$app" -c 'kollamity --host http://127.0.0.1:1 --picture "$XDG_CACHE_HOME/window.png"'
+          test -s "$HOME/.var/app/$app/cache/window.png"

@@ -60,6 +60,28 @@ sudo apt install build-essential qt6-base-dev qt6-declarative-dev qml6-module-or
 make run
 ```
 
+### Flatpak
+
+A Flatpak brings its own Qt and Kirigami, in KDE's runtime 6.11 from Flathub, so it does not depend on the
+Qt of the system. It is not published yet; to build and install it (about 1 GB of KDE runtime and Rust is
+fetched from Flathub, besides KDE's SDK):
+
+```bash
+sudo apt install flatpak-builder
+```
+
+```bash
+INSTALL_DEPS=1 make flatpak
+```
+
+```bash
+flatpak install --user dist/kollamity_*_x86_64.flatpak
+```
+
+It may use the network and the display, but not your files. **Choose a GGUF file** and **Import Modelfile** open the
+desktop's file chooser, which hands over the chosen file only; a path typed by hand is not found. Its
+settings are its own, in `~/.var/app/net.lemche.kollamity/config/kollamity/config.toml`.
+
 ## Usage
 
 ```text
@@ -123,6 +145,8 @@ Tested on 2026-12-22 on Kubuntu 26.04, amd64.
 | Libraries: advisories, licences, sources | `make audit` | Passed |
 | `.deb`, nfpm 2.49.0 | Contents, `apt-get install -s`, unpacked program offscreen | Passed |
 | Update check against the real registries and GitHub, 40 models | Offscreen, by hand | Passed; one model's repository no longer answers for it |
+| Flatpak: window, meters, a host on this computer | Built with this computer's Rust instead of Flathub's, and KDE's SDK 6.11 as the runtime; run in its sandbox, offscreen, pretend host | Passed |
+| Flatpak: file chooser, a desktop, search and update check | | **Untested** |
 | `make test`, `make audit`, the `.deb` installed, opened and removed | GitHub Actions, Ubuntu 26.04, offscreen | Passed |
 | When the `Release` workflow publishes | Its version step run by hand in a scratch repository | Passed |
 | Release 0.1.0 | Published by the `Release` workflow, started by hand. Checksum compared; provenance record read, its signature not verified | Passed |
