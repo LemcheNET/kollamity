@@ -52,6 +52,9 @@
   section { padding: 56px 0; border-top: 1px solid var(--line); }
   h2 { font-size: 30px; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 10px; }
   .sub { color: var(--muted); margin: 0 0 32px; max-width: 42em; }
+  #next h3 { font-size: 21px; line-height: 1.3; margin: 48px 0 8px; }
+  #next h3 + .sub { margin-bottom: 0; }
+  #next figure { margin-top: 24px; }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
   .card h3 { margin: 0 0 8px; font-size: 18px; }
@@ -168,17 +171,34 @@
 
 <section id="next">
   <div class="wrap">
-    <h2>In the next version: what a model really takes on disk</h2>
+    <h2>In the next version</h2>
+    <p class="sub">Not in 0.1.0, but already in the source on GitHub, together with an optional daily look for a new
+      Ollama.</p>
+
+    <h3>How much a model can be asked to think</h3>
+    <p class="sub">The Thinking column will show the levels a model can be asked for instead of a tick, with a star at the
+      default. Where Ollama does not say, Kollamity reads them from the model's template and shows them in italics.
+      The program that sends the prompt chooses the level, not Kollamity.</p>
+    <figure>
+      <picture>
+        <source srcset="thinking-dark.png" media="(prefers-color-scheme: dark)">
+        <img src="thinking.png" width="2118" height="528" loading="lazy"
+             alt="The table of models sorted by thinking. gpt-oss: low, medium (default), high. planner, in italics: low (default), high. research-agent: off, low, medium (default), xhigh. qwen3: off, on (default). gemma3 and qwen3-coder: none.">
+      </picture>
+      <figcaption>Part of the table, with sample models. Whether a model accepts the levels read from its template is untested.</figcaption>
+    </figure>
+
+    <h3>What a model really takes on disk</h3>
     <p class="sub">Ollama keeps shared weights once, but counts them in the size of every model that uses them. The
       model map draws which models share their weights and what each one adds. Before you remove a model, Kollamity will
       say how much space that frees.</p>
-    <figure style="margin-top:0">
+    <figure>
       <picture>
         <source srcset="map-dark.png" media="(prefers-color-scheme: dark)">
         <img src="map.png" width="2010" height="690" loading="lazy"
              alt="The model map: qwen3:8b adds 5.2 GB and the two models built from it add almost nothing. The host uses 50.7 GB on disk, though the listed sizes add up to 79.7 GB.">
       </picture>
-      <figcaption>Not in 0.1.0. It is in the source on GitHub, together with an optional daily look for a new Ollama.</figcaption>
+      <figcaption>The model map, with sample models.</figcaption>
     </figure>
   </div>
 </section>
