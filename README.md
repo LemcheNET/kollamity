@@ -2,6 +2,7 @@
 
 A KDE Plasma application that manages the models on several Ollama hosts from one window: a
 graphical front to the `ollama` commands. [docs/SPEC.md](docs/SPEC.md) says what is still to come.
+The product page is [products.lemche.net/kollamity](https://products.lemche.net/kollamity/).
 
 | `ollama` | In Kollamity |
 | :-- | :-- |

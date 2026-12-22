@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kollamity: the models on all your Ollama hosts, in one window</title>
+<meta name="description" content="Kollamity is a KDE Plasma application that manages the models on several Ollama hosts from one window: run, stop, pull, build, copy and remove them, and check for newer versions.">
+<link rel="canonical" href="https://products.lemche.net/kollamity/">
+<meta property="og:title" content="Kollamity">
+<meta property="og:description" content="The models on all your Ollama hosts, in one KDE Plasma window.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://products.lemche.net/kollamity/">
+<meta property="og:image" content="https://products.lemche.net/kollamity/window.png">
+<link rel="icon" type="image/png" href="kollamity.png">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f7f5; --fg: #1c1d1f; --muted: #5d6066; --card: #ffffff; --line: #e3e3df;
+    --accent: #3b6fd8; --accent-fg: #ffffff; --code: #eeeeea;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16171a; --fg: #ececec; --muted: #a2a5ab; --card: #1f2024; --line: #2d2f34;
+            --accent: #7aa2f7; --accent-fg: #0d1117; --code: #26282d; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 17px/1.6 system-ui, -apple-system, "Segoe UI", "Noto Sans", Ubuntu, sans-serif; }
+  a { color: var(--accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; text-decoration: none; color: var(--fg); }
+  .brand img { width: 36px; height: 36px; }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 22px; font-size: 15px; }
+  nav a:hover { color: var(--fg); }
+
+  .hero { padding: 44px 0 64px; }
+  .hero h1 { font-size: clamp(34px, 4.6vw, 52px); line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 18px; max-width: 16em; text-wrap: balance; }
+  .hero p.lead { font-size: 19px; color: var(--muted); margin: 0 0 28px; max-width: 38em; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-block; padding: 12px 20px; border-radius: 10px; font-weight: 600; text-decoration: none; font-size: 16px; }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); }
+  .btn.secondary { border: 1px solid var(--line); color: var(--fg); background: var(--card); }
+  .note { color: var(--muted); font-size: 15px; margin: 16px 0 0; }
+  figure { margin: 40px 0 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--line);
+               box-shadow: 0 18px 50px rgba(0,0,0,.14); }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 14px; }
+
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 30px; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 32px; max-width: 42em; }
+  #next h3 { font-size: 21px; line-height: 1.3; margin: 48px 0 8px; }
+  #next h3 + .sub { margin-bottom: 0; }
+  #next figure { margin-top: 24px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .card h3 { margin: 0 0 8px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  .table { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+  table { border-collapse: collapse; width: 100%; font-size: 16px; }
+  th, td { text-align: left; vertical-align: top; padding: 12px 20px; }
+  tr + tr th, tr + tr td, tbody tr:first-child td { border-top: 1px solid var(--line); }
+  thead th { font-size: 14px; color: var(--muted); font-weight: 600; }
+  td:first-child { width: 34%; }
+
+  ol.steps { counter-reset: step; list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; max-width: 860px; }
+  ol.steps li { counter-increment: step; position: relative; padding: 18px 20px 18px 64px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+  ol.steps li::before { content: counter(step); position: absolute; left: 20px; top: 17px; width: 30px; height: 30px; border-radius: 50%;
+                        background: var(--accent); color: var(--accent-fg); font-weight: 700; display: grid; place-items: center; font-size: 15px; }
+  ol.steps li { min-width: 0; }
+  ol.steps strong { display: block; margin-bottom: 4px; }
+  pre, code { font-family: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 14.5px; }
+  pre { background: var(--code); padding: 12px 14px; border-radius: 10px; overflow-x: auto; margin: 10px 0 0; }
+  :not(pre) > code { background: var(--code); padding: 1px 6px; border-radius: 6px; }
+
+  dl.faq { max-width: 780px; margin: 0; }
+  dl.faq dt { font-weight: 650; margin-top: 22px; }
+  dl.faq dd { margin: 6px 0 0; color: var(--muted); }
+
+  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font-size: 14px; }
+  footer p { margin: 6px 0; }
+
+  @media (max-width: 820px) {
+    .hero { padding-top: 24px; }
+    .grid { grid-template-columns: 1fr; }
+    nav a:not(.gh) { display: none; }
+    th, td { padding: 12px 14px; }
+    ol.steps li { padding: 62px 16px 16px; }
+    ol.steps li::before { left: 16px; top: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#">
+      <img src="kollamity.png" alt="" width="36" height="36">
+      Kollamity
+    </a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#network">Network</a>
+      <a href="#faq">Questions</a>
+      <a class="gh" href="https://github.com/LemcheNET/kollamity">GitHub</a>
+    </nav>
+  </header>
+</div>
+
+<main>
+<div class="wrap">
+  <div class="hero">
+    <h1>The models on all your Ollama hosts, in one window.</h1>
+    <p class="lead">Kollamity is a KDE Plasma application for people who run Ollama in more than one place. See which
+      model runs where and how much memory it takes, then run, stop, pull, build, copy or remove models without
+      typing <code>ollama</code> commands on each host.</p>
+    <div class="cta">
+      <a class="btn primary" href="#install">Install with apt</a>
+      <a class="btn secondary" href="https://github.com/LemcheNET/kollamity">Source on GitHub</a>
+    </div>
+    <p class="note">Version 0.1.0, the first release. For Kubuntu 26.04 on amd64.</p>
+    <figure>
+      <picture>
+        <source srcset="window-dark.png" media="(prefers-color-scheme: dark)">
+        <img src="window.png" width="2480" height="1600"
+             alt="The Kollamity window: meters for this computer, a card for each of three hosts with the model it runs, a table of models with their capabilities, size and update state, and a pull in progress.">
+      </picture>
+      <figcaption>Version 0.1.0 with sample hosts and models.</figcaption>
+    </figure>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2>What it does</h2>
+    <p class="sub">Kollamity manages models and nothing else. There is no chat, and no server to set up: it talks to
+      the Ollama hosts you already have.</p>
+    <div class="grid">
+      <div class="card"><h3>Every host at a glance</h3><p>A card for each host shows its Ollama version, its models, what is loaded, and how much VRAM and RAM that takes.</p></div>
+      <div class="card"><h3>One table of models</h3><p>Sort by any column and filter by name. Columns show whether a model can use tools, think, see pictures or make embeddings.</p></div>
+      <div class="card"><h3>Updates you decide on</h3><p>Compare every model with its registry, and Ollama with its latest release. Nothing is pulled until you press Update.</p></div>
+      <div class="card"><h3>Pull from two places</h3><p>Type or paste a name from Ollama's library, or search Hugging Face and choose a quantisation. Pull to several hosts at once.</p></div>
+      <div class="card"><h3>Build your own</h3><p>Fill in a form with a base model, a system prompt and parameters, or import a Modelfile you already have.</p></div>
+      <div class="card"><h3>Guard rails</h3><p>Make a host read-only, so that it can only run and stop models. Block name prefixes that must never be used.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="commands">
+  <div class="wrap">
+    <h2>If you know the commands</h2>
+    <p class="sub">Each part of the window stands for something you would otherwise type, once per host.</p>
+    <div class="table">
+      <table>
+        <thead><tr><th scope="col">Command</th><th scope="col">In Kollamity</th></tr></thead>
+        <tbody>
+          <tr><td><code>ollama list</code>, <code>ps</code></td><td>The table of models and the host cards</td></tr>
+          <tr><td><code>ollama run</code>, <code>stop</code></td><td>Run and Stop on a model's row: they load and unload it</td></tr>
+          <tr><td><code>ollama pull</code></td><td>Pull model, or Update on a row</td></tr>
+          <tr><td><code>ollama create</code></td><td>Build model</td></tr>
+          <tr><td><code>ollama show</code>, <code>cp</code>, <code>rm</code></td><td>The menu at the end of a model's row</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="next">
+  <div class="wrap">
+    <h2>In the next version</h2>
+    <p class="sub">Not in 0.1.0, but already in the source on GitHub, together with an optional daily look for a new
+      Ollama.</p>
+
+    <h3>How much a model can be asked to think</h3>
+    <p class="sub">The Thinking column will show the levels a model can be asked for instead of a tick, with a star at the
+      default. Where Ollama does not say, Kollamity reads them from the model's template and shows them in italics.
+      The program that sends the prompt chooses the level, not Kollamity.</p>
+    <figure>
+      <picture>
+        <source srcset="thinking-dark.png" media="(prefers-color-scheme: dark)">
+        <img src="thinking.png" width="2118" height="528" loading="lazy"
+             alt="The table of models sorted by thinking. gpt-oss: low, medium (default), high. planner, in italics: low (default), high. research-agent: off, low, medium (default), xhigh. qwen3: off, on (default). gemma3 and qwen3-coder: none.">
+      </picture>
+      <figcaption>Part of the table, with sample models. Whether a model accepts the levels read from its template is untested.</figcaption>
+    </figure>
+
+    <h3>What a model really takes on disk</h3>
+    <p class="sub">Ollama keeps shared weights once, but counts them in the size of every model that uses them. The
+      model map draws which models share their weights and what each one adds. Before you remove a model, Kollamity will
+      say how much space that frees.</p>
+    <figure>
+      <picture>
+        <source srcset="map-dark.png" media="(prefers-color-scheme: dark)">
+        <img src="map.png" width="2010" height="690" loading="lazy"
+             alt="The model map: qwen3:8b adds 5.2 GB and the two models built from it add almost nothing. The host uses 50.7 GB on disk, though the listed sizes add up to 79.7 GB.">
+      </picture>
+      <figcaption>The model map, with sample models.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install</h2>
+    <p class="sub">For Kubuntu 26.04 on amd64. The package fits only the Ubuntu release it is built on. You also need at
+      least one running <a href="https://ollama.com">Ollama</a>, on this computer or another.</p>
+    <ol class="steps">
+      <li><strong>Add the Lemche.NET apt repository</strong>Once for all <a href="https://products.lemche.net/">Lemche.NET products</a>:
+        <pre tabindex="0"><code>curl -fsSLo /tmp/lemchenet-archive-keyring.deb \
+  https://products.lemche.net/apt/lemchenet-archive-keyring.deb
+sudo apt install /tmp/lemchenet-archive-keyring.deb</code></pre></li>
+      <li><strong>Install Kollamity</strong>New versions then arrive with your normal system updates.
+        <pre tabindex="0"><code>sudo apt update &amp;&amp; sudo apt install kollamity</code></pre></li>
+      <li><strong>Add your hosts</strong>Open Kollamity from the application menu and choose <em>Add host</em> for each
+        Ollama. If two of them use the same model folder, say so there, and each model is shown once.</li>
+    </ol>
+    <p class="note">You can also <a href="https://github.com/LemcheNET/kollamity#build">build it from source</a>, or
+      <a href="https://github.com/LemcheNET/kollamity/blob/main/SECURITY.md#verifying-a-release">verify a release</a> before you install it.</p>
+  </div>
+</section>
+
+<section id="network">
+  <div class="wrap">
+    <h2>What it connects to</h2>
+    <p class="sub">There is no telemetry and no account. Kollamity contacts your own hosts, and these sites only when
+      you ask for something that needs them.</p>
+    <div class="table">
+      <table>
+        <thead><tr><th scope="col">When</th><th scope="col">Where</th></tr></thead>
+        <tbody>
+          <tr><td>While the window is open</td><td>The hosts you added</td></tr>
+          <tr><td>You search for a model</td><td><code>huggingface.co</code></td></tr>
+          <tr><td>You check for updates</td><td><code>registry.ollama.ai</code>, <code>huggingface.co</code> and <code>api.github.com</code>. The registries
+            are asked for the names of your models, except those known to be built on the host</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">A pull is done by the Ollama host itself, which downloads the model from its registry.</p>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <dl class="faq">
+      <dt>Can I chat with a model in it?</dt>
+      <dd>No. Run loads a model into memory, ready for the programs that use it.</dd>
+      <dt>Does it install or update Ollama?</dt>
+      <dd>No. It tells you when there is a newer Ollama. Update it the way you installed it.</dd>
+      <dt>Does it work with a host on another computer?</dt>
+      <dd>It is made for that, but only hosts on the same computer have been tested so far. Kollamity warns you when the
+        connection is not encrypted.</dd>
+      <dt>Why is there no reading for my graphics card?</dt>
+      <dd>The meters at the top read AMD cards in this computer. NVIDIA cards are not read yet and are shown as
+        unavailable. The memory a loaded model takes comes from Ollama, whatever the card.</dd>
+      <dt>What else is untested?</dt>
+      <dd>The <a href="https://github.com/LemcheNET/kollamity#status">Status table</a> on GitHub lists what was tested, how, and what was not.</dd>
+    </dl>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Kollamity is open source under the MIT licence · <a href="https://github.com/LemcheNET/kollamity">LemcheNET/kollamity</a> ·
+      <a href="https://products.lemche.net/">More from Lemche.NET</a></p>
+    <p>Kollamity is an independent project. It is not made, endorsed or supported by Ollama, Hugging Face or KDE. Their
+      names are trademarks of their owners.</p>
+  </div>
+</footer>
+</body>
+</html>
