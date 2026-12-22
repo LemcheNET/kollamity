@@ -65,9 +65,10 @@ Kirigami.AbstractCard {
         }
         PlainLabel {
             Layout.fillWidth: true
-            visible: card.host.newer.length > 0
-            color: Kirigami.Theme.neutralTextColor
-            text: qsTr("Ollama %1 is available").arg(card.host.newer)
+            visible: card.host.newer.length > 0 || card.host.current
+            opacity: card.host.newer ? 1 : 0.8
+            color: card.host.newer ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor
+            text: (card.host.newer ? qsTr("Ollama %1 is available").arg(card.host.newer) : qsTr("Ollama is up to date")) + (card.host.checked ? " · " + qsTr("checked %1").arg(card.host.checked) : "")
         }
         PlainLabel {
             Layout.fillWidth: true
