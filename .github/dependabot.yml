@@ -1,0 +1,22 @@
+# Dependabot: weekly pull requests that bump the pinned GitHub actions (SHA and version comment) and the Rust libraries.
+# Security updates are on in the repository settings and come as soon as an advisory appears.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      libraries:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
