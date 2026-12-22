@@ -51,9 +51,11 @@ changes `VERSION`, the `Release` workflow builds the `.deb`, attests its build p
 release `v<VERSION>` and asks products.lemche.net to add it to the apt repository. A push that leaves
 `VERSION` alone never releases, even when that version has no release yet.
 
-To release the version that `main` already holds, such as the first one, or when the run was
-cancelled, start the workflow by hand. **This publishes:**
+To release the version that `main` already holds, as was done for 0.1.0, or when the run was cancelled, start the workflow by hand. **This publishes:**
 
 ```bash
 gh workflow run release.yml --repo LemcheNET/kollamity --ref main
 ```
+
+The request to products.lemche.net needs the organisation secret `LEMCHENET_APT_DISPATCH_TOKEN`. Without
+it, the release reaches the apt repository at the nightly rebuild.
