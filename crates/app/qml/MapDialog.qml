@@ -13,7 +13,7 @@ Kirigami.Dialog {
     readonly property var map: JSON.parse(manager.families)
     readonly property alias storeBox: storeBox
     readonly property alias summary: summary
-    readonly property alias rows: rows
+    readonly property alias graph: graph
 
     function show(all: var): void {
         hosts = all.filter((host, at) => all.findIndex(other => other.store === host.store) === at);
@@ -28,7 +28,12 @@ Kirigami.Dialog {
     }
 
     title: qsTr("Model map")
-    preferredWidth: Kirigami.Units.gridUnit * 44
+    preferredWidth: Kirigami.Units.gridUnit * 56
+    maximumWidth: preferredWidth
+    // Kirigami slides a dialog in from a little lower. One almost as high as the window would leave it
+    // on the way, and Qt then reports a binding loop.
+    preferredHeight: Math.min(Kirigami.Units.gridUnit * 42, absoluteMaximumHeight - Kirigami.Units.gridUnit * 5)
+    maximumHeight: preferredHeight
     padding: Kirigami.Units.largeSpacing
     standardButtons: Kirigami.Dialog.Close
 
@@ -55,59 +60,24 @@ Kirigami.Dialog {
         }
         PlainLabel {
             id: summary
-            // Always visible: a dialog that opens with nothing in it does not grow later.
+            // Always visible: a dialog that opens with nothing in it keeps its contents at no height.
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: dialog.map.summary ?? (dialog.map.error ? qsTr("There is no map.") : qsTr("Asking the host about its models…"))
         }
-        RowLayout {
-            visible: rows.count > 0
-            Layout.topMargin: Kirigami.Units.largeSpacing
-            spacing: Kirigami.Units.largeSpacing
-            PlainLabel {
-                Layout.fillWidth: true
-                font.bold: true
-                text: qsTr("Models with the same weights")
-            }
-            PlainLabel {
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 8
-                font.bold: true
-                horizontalAlignment: Text.AlignRight
-                text: qsTr("Adds on disk")
-            }
-            PlainLabel {
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 6
-                font.bold: true
-                horizontalAlignment: Text.AlignRight
-                text: qsTr("Listed size")
-            }
+        PlainLabel {
+            Layout.fillWidth: true
+            visible: graph.rows.length > 0
+            wrapMode: Text.Wrap
+            opacity: 0.8
+            text: qsTr("A solid line leads to a model built from the one before it. A dashed line: the same weights, but Ollama did not record the origin.")
         }
-        Repeater {
-            id: rows
-            model: dialog.map.rows ?? []
-            RowLayout {
-                id: row
-                required property var modelData
-                Layout.topMargin: modelData.depth === 0 ? Kirigami.Units.largeSpacing : 0
-                spacing: Kirigami.Units.largeSpacing
-                PlainLabel {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Kirigami.Units.gridUnit * 1.5 * Math.max(0, row.modelData.depth - 1)
-                    font.bold: row.modelData.depth === 0
-                    text: (row.modelData.depth > 0 ? "└ " : "") + row.modelData.name + (row.modelData.depth > 0 && !row.modelData.recorded ? " " + qsTr("(origin not recorded)") : "")
-                }
-                PlainLabel {
-                    Layout.preferredWidth: Kirigami.Units.gridUnit * 8
-                    horizontalAlignment: Text.AlignRight
-                    text: row.modelData.adds
-                }
-                PlainLabel {
-                    Layout.preferredWidth: Kirigami.Units.gridUnit * 6
-                    horizontalAlignment: Text.AlignRight
-                    opacity: 0.7
-                    text: row.modelData.size
-                }
-            }
+        MapGraph {
+            id: graph
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.largeSpacing
+            Layout.rightMargin: Kirigami.Units.smallSpacing
+            rows: dialog.map.rows ?? []
         }
     }
 }

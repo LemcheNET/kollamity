@@ -18,6 +18,7 @@ fn main() {
         "qml/RemoveDialog.qml",
         "qml/DetailsDialog.qml",
         "qml/MapDialog.qml",
+        "qml/MapGraph.qml",
     ]))
     .qrc_resources(["qml/logo.png"])
     .qt_module("Quick")

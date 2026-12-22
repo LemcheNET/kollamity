@@ -22,8 +22,8 @@ digest with the model's registry, and each host's Ollama with the latest release
 built on the host has no registry to compare with, and is shown as local only.
 
 Ollama keeps a file once, however many models use it, but counts it in the size of each. **Model map**
-shows the models that share their weights as a tree, with what each adds on disk, and removing a model
-first says how much space that frees. The sizes of shared files are worked out by comparing models, and
+draws the models that share their weights as a graph, with what each adds on disk: a solid line for what
+Ollama recorded, a dashed one for what it did not. Removing a model first says how much space that frees. The sizes of shared files are worked out by comparing models, and
 leave out a few kB for templates and licences; what cannot be told is shown as not known.
 
 ## Install
