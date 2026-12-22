@@ -124,6 +124,7 @@ Remote hosts have no meters because the Ollama API documents no host statistics.
 | M6 | Copy a model to a new name on the same host |
 | M7 | Load with a chosen keep-alive; unload |
 | M8 | Multi-select across hosts for pull, update, load, unload and delete |
+| M12 | On request, show which models of a store use the same weights, and what each adds on disk. Before a delete, say how much space it frees |
 | M9 | A configurable list of blocked name prefixes stops pull, build and copy before any request is sent |
 | M10 | Load sends `keep_alive` only when the user chooses a value; otherwise the server's setting applies |
 
@@ -177,7 +178,7 @@ Kollamity itself is updated through the LemcheNET apt repository. It has no self
 | Version | `GET /api/version` |
 | List | `GET /api/tags` |
 | Loaded | `GET /api/ps` |
-| Details | `POST /api/show` |
+| Details, files a model is made of | `POST /api/show` |
 | Pull, update | `POST /api/pull` (streams `status`, `digest`, `total`, `completed`) |
 | Build | `POST /api/create`, `HEAD` and `POST /api/blobs/:digest` |
 | Copy | `POST /api/copy` |

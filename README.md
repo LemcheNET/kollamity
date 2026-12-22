@@ -10,6 +10,7 @@ graphical front to the `ollama` commands. [docs/SPEC.md](docs/SPEC.md) says what
 | `pull` | Pull model: type or paste a name, or search Hugging Face |
 | `create` | Build model: fill in the form, or import a Modelfile |
 | `show`, `cp`, `rm` | The menu at the end of a model's row |
+| | Model map: which models use the same weights, and what each really adds on disk |
 
 A column for each capability shows what a model can do; `?` means that the host does not say.
 
@@ -19,6 +20,11 @@ The version of a model is its tag and the start of its digest. **Check for updat
 digest with the model's registry, and each host's Ollama with the latest release. It installs nothing:
 **Update** on a row pulls the newer model. Ollama itself is updated the way it was installed. A model
 built on the host has no registry to compare with, and is shown as local only.
+
+Ollama keeps a file once, however many models use it, but counts it in the size of each. **Model map**
+shows the models that share their weights as a tree, with what each adds on disk, and removing a model
+first says how much space that frees. The sizes of shared files are worked out by comparing models, and
+leave out a few kB for templates and licences; what cannot be told is shown as not known.
 
 ## Install
 
@@ -91,6 +97,8 @@ Tested on 2026-12-22 on Kubuntu 26.04, amd64.
 | :-- | :-- | :-- |
 | Client, Modelfile, settings, meters | `make test`, pretend hosts | Passed |
 | Window: sort, check for updates, stop, search, pull, build, copy, remove, add a host | `make test`, script in the real window, offscreen | Passed |
+| Model map and the space a removal frees, in the window | `make test`, pretend host | Passed |
+| Model map of a real host with 44 models | Compared with Ollama's own files: at most 18 kB off for each model; 1 model could not be read | Passed |
 | Build from a GGUF file, derive, run, stop, copy, remove | `crates/core/tests/live.rs`, Ollama 0.40.21 made for it, an embedding model on the CPU | Passed |
 | Two real hosts with a shared store, shown | Offscreen picture; nothing was changed on them | Passed |
 | Libraries: advisories, licences, sources | `make audit` | Passed |

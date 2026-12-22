@@ -70,7 +70,9 @@ fn loads_and_unloads_without_a_prompt() {
 #[test]
 fn an_embedding_model_is_loaded_through_embed() {
     let fake = common::serve(|asked| match asked {
-        "POST /api/show" => ("200 OK", r#"{"capabilities":["embedding"]}"#),
+        asked if asked.starts_with("POST /api/show") => {
+            ("200 OK", r#"{"capabilities":["embedding"]}"#)
+        }
         other => common::healthy(other),
     });
     Host::new(&fake.address).unwrap().load("nomic-embed-text").unwrap();

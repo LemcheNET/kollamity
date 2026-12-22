@@ -93,7 +93,19 @@ Main {
             copyDialog.copyAction.trigger();
         }],
         [() => idle && jobs.length === 4, () => {
+            mapDialog.show(hosts);
+            check("one store, no choice", mapDialog.storeBox.visible, false);
+        }],
+        [() => mapDialog.rows.count === 2, () => {
+            check("the map", mapDialog.map.rows.map(row => [row.name, row.depth, row.adds]), [["qwen3:8b", 0, "5.2 GB"], ["nomic-embed-text:latest", 1, "almost nothing"]]);
+            check("the disk", mapDialog.summary.text.startsWith("5.2 GB on disk. The listed sizes add up to 5.5 GB"), true);
+            check("the dialog has grown to fit", mapDialog.contentItem.height >= mapDialog.rows.itemAt(1).y, true);
+            mapDialog.close();
             row("qwen3:8b").remove();
+            check("it is being worked out", removeDialog.space.text, "Working out how much space this frees…");
+        }],
+        [() => !removeDialog.map.busy, () => {
+            check("what it frees", removeDialog.space.text, "This frees 4.9 GB. 1 other model uses files of it.");
             removeDialog.removeAction.trigger();
         }],
         [() => idle && jobs.length === 5, () => {
@@ -115,7 +127,7 @@ Main {
             hostDialog.close();
             detailsDialog.show(models[0]);
         }],
-        [() => detailsDialog.about.modelfile === "FROM x", () => Qt.exit(0)]
+        [() => detailsDialog.about.modelfile?.startsWith("FROM /m/"), () => Qt.exit(0)]
     ]
 
     Timer {
