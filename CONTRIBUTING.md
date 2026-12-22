@@ -22,8 +22,8 @@ Push a branch and open a pull request to `main`. These checks run on it:
 | `dependency-review` | No new dependency with a known vulnerability |
 | `analyze (actions)`, `analyze (python)`, `analyze (rust)` | CodeQL code scanning |
 
-They are meant to be required. Until the maintainer adds the branch rules for `main`, nothing
-enforces them.
+All of them are required. `main` also takes only signed commits, a linear history (squash or rebase)
+and resolved conversations, and release tags cannot be moved or deleted.
 
 Forgot a sign-off? `git rebase --signoff origin/main && git push --force-with-lease`.
 
