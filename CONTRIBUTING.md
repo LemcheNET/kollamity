@@ -36,7 +36,7 @@ Forgot a sign-off? `git rebase --signoff origin/main && git push --force-with-le
 - A tool a workflow downloads is pinned to a version and checked against its sha256: `nfpm` in
   `release.yml`, `cargo-deny` in `test.yml`. Dependabot does not update these, nor `RUST_VERSION`.
 
-A new runtime dependency or network host needs an issue first. Those of today are not agreed yet:
+A new runtime dependency or network host needs an issue first. These are agreed:
 
 - runtime dependencies: Qt 6, Kirigami and the QML modules in `packaging/nfpm.yaml`
   ([issue 5](https://github.com/LemcheNET/kollamity/issues/5));
