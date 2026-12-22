@@ -1,0 +1,14 @@
+{
+  "brand": "Kollamity",
+  "colors": {
+    "background": { "name": "Slate Glass Base", "hex": "#182028" },
+    "primary": { "name": "Telemetry Cyan", "hex": "#22C3E6" },
+    "secondary": { "name": "Cluster Blue", "hex": "#2B7DE9" },
+    "accent": { "name": "Signal Frost", "hex": "#E6EDF3" }
+  },
+  "typography": {
+    "heading": "Inter",
+    "body": "Noto Sans",
+    "monospace": "JetBrains Mono"
+  }
+}
