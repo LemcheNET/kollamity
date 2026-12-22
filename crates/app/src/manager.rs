@@ -2,13 +2,14 @@
 //! answer comes back to Qt's thread. Lists cross the bridge as JSON.
 #![allow(unsafe_code)] // Qt is C++: the bridge needs it.
 
-use crate::state::{Kind, Latest, State, clean_name, meters};
+use crate::state::{Kind, Latest, State, clean_name, family_map, meters};
 use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QGuiApplication, QQuickStyle, QString, QUrl};
 use kollamity_core::{
     Error, Host,
     config::{Config, Entry},
+    families,
     host::Progress,
     hub,
     meters::Meters,
@@ -65,6 +66,7 @@ mod ffi {
         #[qproperty(QString, meters)]
         #[qproperty(QString, results)]
         #[qproperty(QString, details)]
+        #[qproperty(QString, families)]
         #[qproperty(QString, problem)]
         #[qproperty(bool, checking)]
         #[qproperty(QString, check_result)]
@@ -151,6 +153,10 @@ mod ffi {
         #[qinvokable]
         fn describe(self: Pin<&mut Manager>, address: &QString, model: &QString);
 
+        /// Works out which models of a host use the same weights. The answer arrives in `families`.
+        #[qinvokable]
+        fn map_models(self: Pin<&mut Manager>, address: &QString);
+
         /// Stops a job.
         #[qinvokable]
         fn cancel(self: Pin<&mut Manager>, job: i32);
@@ -165,6 +171,7 @@ mod ffi {
 
 const HUB: usize = 0;
 const MODEL: usize = 1;
+const FAMILIES: usize = 2;
 
 type Queue = Arc<Mutex<()>>;
 
@@ -176,6 +183,7 @@ pub struct ManagerRust {
     meters: QString,
     results: QString,
     details: QString,
+    families: QString,
     problem: QString,
     checking: bool,
     check_result: QString,
@@ -188,9 +196,9 @@ pub struct ManagerRust {
     gauge: Meters,
     /// One for each host: pulls and builds take turns.
     queues: HashMap<String, Queue>,
-    /// Counts the questions about Hugging Face and about models, so that a late answer to an old
+    /// Counts the questions about Hugging Face, models and their families, so that a late answer to an old
     /// one is dropped.
-    questions: [u64; 2],
+    questions: [u64; 3],
 }
 
 impl Default for ManagerRust {
@@ -225,6 +233,7 @@ impl Default for ManagerRust {
             meters: text(&meters(&Default::default())),
             results: text(&idle),
             details: QString::from("{}"),
+            families: QString::from("{}"),
             problem: QString::from(&problem),
             checking: false,
             check_result: QString::default(),
@@ -234,7 +243,7 @@ impl Default for ManagerRust {
             state,
             gauge: Meters::default(),
             queues: HashMap::new(),
-            questions: [0; 2],
+            questions: [0; 3],
         }
     }
 }
@@ -716,6 +725,21 @@ impl ffi::Manager {
                         "modelfile": found.modelfile,
                     }),
                     Err(error) => json!({ "name": name, "error": error.to_string() }),
+                }));
+            },
+        );
+    }
+
+    fn map_models(mut self: Pin<&mut Self>, address: &QString) {
+        let address = address.to_string();
+        self.as_mut().set_families(text(&json!({ "busy": true })));
+        self.wonder(
+            FAMILIES,
+            move || Host::new(&address).and_then(|host| families::read(&host)),
+            |manager, answer| {
+                manager.set_families(text(&match answer {
+                    Ok(map) => family_map(&map),
+                    Err(error) => json!({ "error": error.to_string() }),
                 }));
             },
         );

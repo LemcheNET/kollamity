@@ -10,6 +10,7 @@ graphical front to the `ollama` commands. [docs/SPEC.md](docs/SPEC.md) says what
 | `pull` | Pull model: type or paste a name, or search Hugging Face |
 | `create` | Build model: fill in the form, or import a Modelfile |
 | `show`, `cp`, `rm` | The menu at the end of a model's row |
+| | Model map: which models use the same weights, and what each really adds on disk |
 
 A column for each capability shows what a model can do; `?` means that the host does not say.
 
@@ -23,6 +24,12 @@ built on the host has no registry to compare with, and is shown as local only.
 **Look for a new Ollama daily** does the part about Ollama by itself, once a day while the window is open
 and not minimised. It is off until you switch it on, and never asks about models. If GitHub does not
 answer, the cards keep the last result, say how old it is, and Kollamity tries again after an hour.
+
+Ollama keeps a file once, however many models use it, but counts it in the size of each. **Model map**
+draws the models that share their weights as a graph, with what each adds on disk: a solid line for what
+Ollama recorded, a dashed one for what it did not. Removing a model first says how much space that
+frees. The sizes of shared files are worked out by comparing models, and leave out a few kB for
+templates and licences; what cannot be told is shown as not known.
 
 ## Install
 
@@ -103,6 +110,8 @@ Tested on 2026-12-22 on Kubuntu 26.04, amd64.
 | Daily look for a new Ollama: switching it on, asking once, the last result kept and its age | `make test`, pretend site and times | Passed |
 | Daily look for a new Ollama over real days, against the real GitHub | | **Untested** |
 | Window: sort, check for updates, stop, search, pull, build, copy, remove, add a host | `make test`, script in the real window, offscreen | Passed |
+| Model map and the space a removal frees, in the window | `make test`, pretend host | Passed |
+| Model map of a real host with 44 models | Compared with Ollama's own files: at most 18 kB off for each model; 1 model could not be read | Passed |
 | Build from a GGUF file, derive, run, stop, copy, remove | `crates/core/tests/live.rs`, Ollama 0.40.21 made for it, an embedding model on the CPU | Passed |
 | Two real hosts with a shared store, shown | Offscreen picture; nothing was changed on them | Passed |
 | Libraries: advisories, licences, sources | `make audit` | Passed |

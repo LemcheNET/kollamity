@@ -3,6 +3,7 @@
 use kollamity_core::{
     Error, Snapshot,
     config::Config,
+    families::Map,
     host::{Progress, is_local},
     human_memory, human_size,
     meters::Reading,
@@ -463,9 +464,77 @@ pub fn clean_name(text: &str) -> String {
     name.to_owned()
 }
 
+/// The map of a host's models: a row for each that shares its weights, a summary, and what removing
+/// each model gives back.
+pub fn family_map(map: &Map) -> Value {
+    let all = || map.families.iter().flatten().chain(&map.alone);
+    let rows = map.families.iter().flatten().map(|member| {
+        json!({
+            "name": member.name,
+            "depth": member.depth,
+            "recorded": member.recorded,
+            "size": human_size(member.size),
+            "adds": match member.adds {
+                Some(0) => "almost nothing".into(),
+                Some(bytes) => human_size(bytes),
+                None => "not known".into(),
+            },
+        })
+    });
+    let missing = match map.unread.len() {
+        0 => String::new(),
+        1 => format!("{} could not be read.", map.unread[0]),
+        many => format!("{many} models could not be read."),
+    };
+    let removing = all().map(|member| {
+        let others = match member.sharers {
+            0 => String::new(),
+            1 => " 1 other model uses files of it.".into(),
+            many => format!(" {many} other models use files of it."),
+        };
+        let frees = match member.frees {
+            Some(0) => "This frees almost nothing.".into(),
+            Some(bytes) => format!("This frees {}.", human_size(bytes)),
+            None => "How much space this frees is not known.".into(),
+        };
+        // A model that could not be read may use the same files.
+        let doubt = if map.unread.is_empty() || member.frees == Some(0) {
+            String::new()
+        } else {
+            format!(" It may be less: {missing}")
+        };
+        (member.name.clone(), format!("{frees}{others}{doubt}").into())
+    });
+
+    let listed: u64 = all().map(|member| member.size).sum();
+    let known = all().map(|member| member.adds).sum::<Option<u64>>();
+    let mut summary = vec![match known {
+        Some(bytes) => format!(
+            "{} on disk. The listed sizes add up to {}, because they count shared files again for each model.",
+            human_size(bytes),
+            human_size(listed)
+        ),
+        None => "Some sizes cannot be told apart.".into(),
+    }];
+    match map.alone.len() {
+        0 => {}
+        1 => summary.push("1 model shares its weights with no other.".into()),
+        many => summary.push(format!("{many} models share their weights with no other.")),
+    }
+    if !missing.is_empty() {
+        summary.push(missing.clone());
+    }
+    json!({
+        "rows": rows.collect::<Vec<_>>(),
+        "summary": summary.join(" "),
+        "removing": removing.collect::<serde_json::Map<_, _>>(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kollamity_core::families::Member;
     use kollamity_core::{Loaded, Model, config::Entry};
 
     fn entry(address: &str, read_only: bool, store: &str) -> Entry {
@@ -610,5 +679,26 @@ mod tests {
         ] {
             assert_eq!(clean_name(given), want);
         }
+    }
+
+    #[test]
+    fn the_map_says_what_is_not_certain() {
+        let member = |name: &str, frees| Member {
+            name: name.into(),
+            size: 2_000_000_000,
+            adds: frees,
+            frees,
+            sharers: 0,
+            depth: 0,
+            recorded: false,
+        };
+        let alone = vec![member("a:latest", Some(2_000_000_000)), member("b:latest", None)];
+        let map = family_map(&Map { families: Vec::new(), alone, unread: vec!["c:latest".into()] });
+        assert_eq!(
+            map["removing"]["a:latest"],
+            "This frees 2.0 GB. It may be less: c:latest could not be read."
+        );
+        assert!(map["removing"]["b:latest"].as_str().unwrap().contains("not known"));
+        assert!(map["summary"].as_str().unwrap().contains("cannot be told apart"));
     }
 }

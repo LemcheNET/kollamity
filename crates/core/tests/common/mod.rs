@@ -52,11 +52,17 @@ pub fn serve(answer: fn(&str) -> (&'static str, &'static str)) -> Fake {
             reader.read_exact(&mut body).unwrap();
             let mut words = first.split(' ');
             let line = format!("{} {}", words.next().unwrap(), words.next().unwrap_or_default());
-            let (status, reply) = answer(&line);
             let head = line.starts_with("HEAD");
             // JSON without its spaces, so that tests can look for parts of it.
             let body = serde_json::from_slice::<serde_json::Value>(&body)
                 .map_or_else(|_| String::from_utf8_lossy(&body).into_owned(), |v| v.to_string());
+            // Models differ in what `show` says of them.
+            let model = serde_json::from_str::<serde_json::Value>(&body).unwrap_or_default();
+            let asked = match model["model"].as_str() {
+                Some(model) if line.ends_with("/api/show") => format!("{line} {model}"),
+                _ => line.clone(),
+            };
+            let (status, reply) = answer(&asked);
             log.lock().unwrap().push((line, body));
             let _ = write!(
                 stream,
@@ -89,7 +95,17 @@ pub fn healthy(asked: &str) -> (&'static str, &'static str) {
             r#"{"models":[{"name":"qwen3:8b","size":6000000000,"size_vram":4000000000,
               "context_length":8192,"expires_at":"2319-04-03T10:58:32+02:00"}]}"#,
         ),
-        "POST /api/show" => ("200 OK", r#"{"modelfile":"FROM x","capabilities":["completion"]}"#),
+        // The same weights, and for qwen3 another file.
+        "POST /api/show nomic-embed-text:latest" => (
+            "200 OK",
+            r#"{"modelfile":"FROM /m/sha256-00000000000000000000000000000000000000000000000000000000000000aa",
+              "capabilities":["completion"]}"#,
+        ),
+        asked if asked.starts_with("POST /api/show") => (
+            "200 OK",
+            r#"{"modelfile":"FROM /m/sha256-00000000000000000000000000000000000000000000000000000000000000aa\nFROM /m/sha256-00000000000000000000000000000000000000000000000000000000000000bb",
+              "capabilities":["completion"]}"#,
+        ),
         "POST /api/pull" | "POST /api/create" => (
             "200 OK",
             "{\"status\":\"pulling manifest\"}\n\

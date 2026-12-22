@@ -1,6 +1,7 @@
 //! Everything Kollamity does that needs no window.
 
 pub mod config;
+pub mod families;
 pub mod host;
 pub mod hub;
 pub mod meters;

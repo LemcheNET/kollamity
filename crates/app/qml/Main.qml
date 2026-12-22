@@ -124,6 +124,7 @@ Kirigami.ApplicationWindow {
     readonly property alias copyDialog: copyDialog
     readonly property alias removeDialog: removeDialog
     readonly property alias detailsDialog: detailsDialog
+    readonly property alias mapDialog: mapDialog
     property Controls.CheckBox dailyBox
 
     title: "Kollamity"
@@ -187,6 +188,10 @@ Kirigami.ApplicationWindow {
         id: detailsDialog
         manager: manager
     }
+    MapDialog {
+        id: mapDialog
+        manager: manager
+    }
     Kirigami.PromptDialog {
         id: quitDialog
         title: qsTr("Work is not finished")
@@ -229,6 +234,13 @@ Kirigami.ApplicationWindow {
                 icon.name: "run-build"
                 enabled: window.writers.length > 0
                 onTriggered: buildDialog.show("")
+            },
+            Kirigami.Action {
+                text: qsTr("Model map")
+                icon.name: "view-list-tree"
+                enabled: window.models.length > 0
+                tooltip: qsTr("Shows which models use the same weights, and what each adds on disk.")
+                onTriggered: mapDialog.show(window.hosts.filter(host => host.online))
             },
             Kirigami.Action {
                 text: qsTr("Add host")
