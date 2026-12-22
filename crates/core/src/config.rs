@@ -1,6 +1,6 @@
 //! The hosts the user has saved.
 
-use crate::{DEFAULT_HOST, Error, host::normalise};
+use crate::{DEFAULT_HOST, Error, host::normalise, write_whole};
 use serde::{Deserialize, Serialize};
 use std::{
     env, fs, io,
@@ -11,6 +11,10 @@ use std::{
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
+    /// Look for a newer Ollama once a day, without being asked. Left out of the file while it is
+    /// off, because 0.1.0 refuses a file with a setting it does not know.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub daily_check: bool,
     /// Names that may not be pulled, built or copied to start with one of these.
     #[serde(default)]
     pub blocked_prefixes: Vec<String>,
@@ -50,7 +54,7 @@ impl Default for Config {
             address: DEFAULT_HOST.into(),
             ..Entry::default()
         };
-        Self { blocked_prefixes: Vec::new(), hosts: vec![host] }
+        Self { daily_check: false, blocked_prefixes: Vec::new(), hosts: vec![host] }
     }
 }
 
@@ -75,13 +79,7 @@ impl Config {
     /// Writes the file, all of it or nothing.
     pub fn save(&self, path: &Path) -> Result<(), Error> {
         let text = toml::to_string(self).map_err(|e| Error::File(e.to_string()))?;
-        let write = || {
-            fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))?;
-            let draft = path.with_extension("toml.new");
-            fs::write(&draft, text)?;
-            fs::rename(draft, path)
-        };
-        write().map_err(|e| Error::File(format!("{}: {e}", path.display())))
+        write_whole(path, &text)
     }
 
     /// Adds a host, or changes the one at `old`. Two hosts cannot have one address.
@@ -143,6 +141,9 @@ mod tests {
         config.set_host("", cpu.clone()).unwrap();
         assert!(config.set_host("", cpu).is_err(), "the same address twice");
         config.save(&path).unwrap();
+        assert!(!fs::read_to_string(&path).unwrap().contains("daily_check"), "0.1.0 reads it");
+        config.daily_check = true;
+        config.save(&path).unwrap();
         let again = Config::load(&path).unwrap();
         assert_eq!(again, config);
         assert_eq!(again.hosts[1].name, "http://localhost:11435");
@@ -159,7 +160,7 @@ mod tests {
             config.hosts.iter().map(|host| host.store_key().to_owned()).collect::<Vec<_>>()
         };
         let (a, b, c) = ("http://a", "http://b", "http://c");
-        let mut config = Config { blocked_prefixes: vec![], hosts: vec![] };
+        let mut config = Config { hosts: vec![], ..Config::default() };
         config.set_host("", host(a, "")).unwrap();
         config.set_host("", host(b, a)).unwrap();
         config.set_host("", host(c, a)).unwrap();
@@ -184,7 +185,7 @@ mod tests {
 
     #[test]
     fn blocked_names_are_refused() {
-        let config = Config { blocked_prefixes: vec!["claude-".into()], hosts: vec![] };
+        let config = Config { blocked_prefixes: vec!["claude-".into()], ..Config::default() };
         assert!(config.allow("Claude-local").is_err());
         assert!(config.allow(" ").is_err());
         assert!(config.allow("qwen3:8b").is_ok());

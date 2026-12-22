@@ -9,6 +9,8 @@ pub mod updates;
 
 pub use host::{Host, Loaded, Model, Snapshot};
 
+use std::{fs, io, path::Path};
+
 /// Where Ollama listens unless it has been told otherwise.
 pub const DEFAULT_HOST: &str = "http://localhost:11434";
 
@@ -39,6 +41,17 @@ pub enum Error {
     /// A file on this computer could not be read or written.
     #[error("{0}")]
     File(String),
+}
+
+/// Writes a file and the folder it is in, all of it or nothing.
+fn write_whole(path: &Path, text: &str) -> Result<(), Error> {
+    let write = || {
+        fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))?;
+        let draft = path.with_added_extension("new");
+        fs::write(&draft, text)?;
+        fs::rename(draft, path)
+    };
+    write().map_err(|e: io::Error| Error::File(format!("{}: {e}", path.display())))
 }
 
 /// The size of a file or download, in the decimal units Ollama uses.

@@ -6,10 +6,19 @@
 use crate::{
     Error, Model,
     host::{agent, check, read},
+    write_whole,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{cmp::Ordering, time::Duration};
+use std::{
+    cmp::Ordering,
+    env, fs,
+    path::{Path, PathBuf},
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+const HOUR: u64 = 60 * 60;
+const DAY: u64 = 24 * HOUR;
 
 /// Where to ask.
 #[derive(Debug, Clone)]
@@ -88,8 +97,62 @@ pub fn latest_ollama(sites: &Sites) -> Result<String, Error> {
     Ok(release.tag_name.trim_start_matches('v').to_owned())
 }
 
-/// Whether one version of Ollama is newer than another. `false` if either cannot be read.
-pub fn newer(latest: &str, installed: &str) -> bool {
+/// What is remembered of Ollama's latest release. Times are in seconds since 1970.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Release {
+    /// Its version. Empty if it was never found out.
+    pub version: String,
+    /// When that was.
+    pub checked: u64,
+    /// When it was last asked for, with or without an answer.
+    pub tried: u64,
+}
+
+impl Release {
+    /// Where it is kept.
+    pub fn path() -> PathBuf {
+        let base = env::var_os("XDG_STATE_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
+        let base = base.unwrap_or_else(|| env::home_dir().unwrap_or_default().join(".local/state"));
+        base.join("kollamity/ollama-release.json")
+    }
+
+    /// Reads the file. One that is missing or broken only means that GitHub is asked again.
+    pub fn load(path: &Path) -> Self {
+        let text = fs::read_to_string(path).unwrap_or_default();
+        serde_json::from_str(&text).unwrap_or_default()
+    }
+
+    /// Writes the file, all of it or nothing.
+    pub fn save(&self, path: &Path) -> Result<(), Error> {
+        write_whole(path, &serde_json::to_string(self).map_err(|e| Error::File(e.to_string()))?)
+    }
+
+    /// Whether the daily check should ask now: a day after the last answer, and an hour after the
+    /// last try. A time in the future is a clock that was wrong, and does not count.
+    pub fn due(&self, now: u64) -> bool {
+        let within = |time: u64, span: u64| time <= now && now - time < span;
+        !within(self.checked, DAY) && !within(self.tried, HOUR)
+    }
+
+    /// How old the answer is, in words, once it is more than a day old.
+    pub fn age(&self, now: u64) -> Option<String> {
+        match now.saturating_sub(self.checked) / DAY {
+            _ if self.version.is_empty() => None,
+            0 => None,
+            1 => Some("1 day ago".into()),
+            days => Some(format!("{days} days ago")),
+        }
+    }
+}
+
+/// The time, in seconds since 1970.
+pub fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs())
+}
+
+/// How one version of Ollama compares with another. `None` if either cannot be read.
+pub fn compare(latest: &str, installed: &str) -> Option<Ordering> {
     // The numbers, then whether it is a release and not a preview of one.
     let read = |version: &str| {
         let (numbers, preview) = match version.split_once('-') {
@@ -99,12 +162,45 @@ pub fn newer(latest: &str, installed: &str) -> bool {
         let numbers: Option<Vec<u64>> = numbers.split('.').map(|n| n.parse().ok()).collect();
         numbers.map(|numbers| (numbers, !preview))
     };
-    read(latest).zip(read(installed)).is_some_and(|(a, b)| a.cmp(&b) == Ordering::Greater)
+    read(latest).zip(read(installed)).map(|(a, b)| a.cmp(&b))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_daily_check_is_due_a_day_after_an_answer_and_an_hour_after_a_try() {
+        let now = 1_000 * DAY;
+        let release = |checked, tried| Release { version: "1".into(), checked, tried };
+        assert!(Release::default().due(now), "never asked");
+        assert!(!release(now - DAY + 1, now - DAY + 1).due(now), "answered today");
+        assert!(release(now - DAY, now - DAY).due(now), "answered a day ago");
+        assert!(!release(now - 2 * DAY, now - HOUR + 1).due(now), "just failed");
+        assert!(release(now - 2 * DAY, now - HOUR).due(now), "failed an hour ago");
+        assert!(release(now + DAY, now + DAY).due(now), "the clock was wrong");
+    }
+
+    #[test]
+    fn an_old_answer_says_how_old_it_is() {
+        let age = |checked| Release { version: "1".into(), checked, tried: 0 }.age(9 * DAY);
+        assert_eq!(age(8 * DAY + 1), None);
+        assert_eq!(age(8 * DAY).unwrap(), "1 day ago");
+        assert_eq!(age(DAY).unwrap(), "8 days ago");
+        assert_eq!(Release::default().age(9 * DAY), None);
+    }
+
+    #[test]
+    fn the_release_is_remembered() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("a/release.json");
+        assert_eq!(Release::load(&path), Release::default());
+        let release = Release { version: "0.40.25".into(), checked: 5, tried: 6 };
+        release.save(&path).unwrap();
+        assert_eq!(Release::load(&path), release);
+        fs::write(&path, "{").unwrap();
+        assert_eq!(Release::load(&path), Release::default());
+    }
 
     #[test]
     fn versions_are_compared_as_numbers() {
@@ -116,7 +212,8 @@ mod tests {
             ("0.41.0", "0.41.0-rc1", true),
             ("0.41.0", "a build", false),
         ] {
-            assert_eq!(newer(latest, installed), want, "{latest} over {installed}");
+            let newer = compare(latest, installed) == Some(Ordering::Greater);
+            assert_eq!(newer, want, "{latest} over {installed}");
         }
     }
 

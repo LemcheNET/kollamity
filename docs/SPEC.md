@@ -157,8 +157,8 @@ that check.
 | ID | Requirement |
 | :-- | :-- |
 | U1 | Compare each host's version with the latest stable release on GitHub |
-| U2 | Check on request and at most once a day. The check can be switched off |
-| U3 | A failed check keeps the last result and shows its age |
+| U2 | Check on request and, if the user switches it on, once a day. Off by default; Ollama only, never models ([issue 8](https://github.com/LemcheNET/kollamity/issues/8)) |
+| U3 | A failed check keeps the last result, and shows its age once that is more than a day. The daily check tries again after an hour |
 | U4 | Each host has an optional update command and working directory |
 | U5 | "Update" shows that command and the host's note, and on confirmation runs it in Konsole, where any password is typed |
 | U6 | Without a command, only report that an update exists |
@@ -280,7 +280,7 @@ Milestone 1 tests the riskiest choice first. If CXX-Qt does not work out, only t
 | M7, M10 | Choosing a keep-alive; the host's setting always applies |
 | M8 | Selecting several models at once. Several can be started one after another |
 | M9 | Editing the blocked prefixes in the window |
-| U2-U5, U7 | A daily check, remembering the last result, and running a host's update command |
+| U4, U5, U7 | Running a host's update command |
 
 ## Roadmap: installation manager (not version 1)
 

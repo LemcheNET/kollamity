@@ -20,6 +20,10 @@ digest with the model's registry, and each host's Ollama with the latest release
 **Update** on a row pulls the newer model. Ollama itself is updated the way it was installed. A model
 built on the host has no registry to compare with, and is shown as local only.
 
+**Look for a new Ollama daily** does the part about Ollama by itself, once a day while the window is open
+and not minimised. It is off until you switch it on, and never asks about models. If GitHub does not
+answer, the cards keep the last result, say how old it is, and Kollamity tries again after an hour.
+
 ## Install
 
 For Kubuntu 26.04 on amd64. The package fits only the Ubuntu release it is built on. Add the
@@ -73,12 +77,18 @@ store = "http://localhost:11434"  # shares the models of this host
 read_only = true
 ```
 
+`daily_check = true`, above the hosts, is the daily look for a new Ollama. Version 0.1.0 does not know
+this setting and refuses a file that has it; switching it off takes it out again. The last result is
+kept in `~/.local/state/kollamity/ollama-release.json`.
+
 How many models can run at once is up to each host (`OLLAMA_MAX_LOADED_MODELS`).
 
 ## Network
 
 Requests go to the hosts you add. Only when you search, they also go to `huggingface.co`; only when you
-check for updates, to `registry.ollama.ai`, `huggingface.co` and `api.github.com`. The registries are
+check for updates, to `registry.ollama.ai`, `huggingface.co` and `api.github.com`. If you switch on the
+daily look for a new Ollama, `api.github.com` is also asked for Ollama's latest release once a day, or
+once an hour while it does not answer; that is the only request you do not start yourself. The registries are
 asked for the names of your models, except those that are known to be built on the host. Ollama's own library
 has no public search API, so it is not searched. No proxy from the environment is used, redirects are
 not followed and TLS certificates are checked against the system's store. There is no telemetry.
@@ -90,6 +100,8 @@ Tested on 2026-12-22 on Kubuntu 26.04, amd64.
 | What | How | Result |
 | :-- | :-- | :-- |
 | Client, Modelfile, settings, meters | `make test`, pretend hosts | Passed |
+| Daily look for a new Ollama: switching it on, asking once, the last result kept and its age | `make test`, pretend site and times | Passed |
+| Daily look for a new Ollama over real days, against the real GitHub | | **Untested** |
 | Window: sort, check for updates, stop, search, pull, build, copy, remove, add a host | `make test`, script in the real window, offscreen | Passed |
 | Build from a GGUF file, derive, run, stop, copy, remove | `crates/core/tests/live.rs`, Ollama 0.40.21 made for it, an embedding model on the CPU | Passed |
 | Two real hosts with a shared store, shown | Offscreen picture; nothing was changed on them | Passed |
