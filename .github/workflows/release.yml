@@ -1,0 +1,151 @@
+name: Release
+
+# Every pull request and push: build the .deb with nfpm and smoke-test it (job "build",
+# read-only token). The job "publish" runs only when VERSION names a version without a tag and
+# either a push to main changed VERSION, or a maintainer started this workflow by hand on main.
+# So a push that leaves VERSION alone never releases, not even the first one. "publish" attests the
+# .deb, creates the immutable release v<VERSION> and asks
+# LemcheNET/products.lemche.net to add it to the apt repository at https://products.lemche.net/apt.
+# Only "publish" holds a token that can write, and it runs nothing from outside this repository
+# except pinned GitHub actions and gh.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: 1.99.1
+
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and smoke-test .deb
+    # The package fits only the Ubuntu release it is built on.
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Determine version
+        id: v
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          version=$(cat VERSION)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::VERSION '$version' is not x.y.z"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          publish=false
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "Tag v$version exists; bump VERSION to release."
+          elif [ "$REF" != refs/heads/main ]; then
+            echo "Not on main: nothing is released."
+          elif [ "$EVENT" = workflow_dispatch ]; then
+            publish=true
+          elif [ "$EVENT" = push ]; then
+            # A commit that cannot be compared counts as unchanged: rather no release than a surprise.
+            changed=0
+            git diff --quiet "$BEFORE" "$GITHUB_SHA" -- VERSION || changed=$?
+            if [ "$changed" = 1 ]; then publish=true; else echo "This push did not change VERSION: nothing is released."; fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+      - name: Install Rust and Qt
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential fonts-noto-core qt6-base-dev qt6-declarative-dev \
+            qml6-module-org-kde-desktop qml6-module-org-kde-kirigami qml6-module-qtqml-workerscript \
+            qml6-module-qtquick-controls qml6-module-qtquick-dialogs qml6-module-qtquick-layouts \
+            qml6-module-qtquick-window
+      - name: Install nfpm
+        # The release binary, checked against its sha256 (from nfpm's checksums.txt and the
+        # GitHub asset digest). Dependabot does not update this: change version and sha256 together.
+        env:
+          NFPM_VERSION: 2.49.0
+          NFPM_SHA256: 2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7
+        run: |
+          tgz="$RUNNER_TEMP/nfpm.tar.gz"
+          curl --proto '=https' --tlsv1.2 -fsSLo "$tgz" "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
+          echo "$NFPM_SHA256  $tgz" | sha256sum -c -
+          tar -xzf "$tgz" -C "$RUNNER_TEMP" nfpm
+          "$RUNNER_TEMP/nfpm" --version
+      - name: Build .deb
+        run: |
+          NFPM="$RUNNER_TEMP/nfpm" make deb
+          (cd dist && sha256sum ./*.deb > SHA256SUMS && rm THIRD-PARTY.txt)
+          dpkg-deb -I dist/*.deb
+          dpkg-deb -c dist/*.deb
+      - name: Smoke-test the .deb
+        run: |
+          bad=$(dpkg-deb -c dist/*.deb | awk '$1 !~ /^l/ && substr($1,8,1) != "r"')
+          [ -z "$bad" ] || { echo "::error::files in the .deb that not every user can read:"; echo "$bad"; exit 1; }
+          sudo apt-get install -y -qq --no-install-recommends ./dist/*.deb
+          # No host answers there: the window opens and shows it as unreachable.
+          QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software XDG_CONFIG_HOME="$RUNNER_TEMP/config" \
+            timeout 60 kollamity --host http://127.0.0.1:1 --picture "$RUNNER_TEMP/window.png"
+          test -s "$RUNNER_TEMP/window.png"
+          sudo apt-get purge -y -qq kollamity
+          if test -e /usr/bin/kollamity; then echo "::error::purge left /usr/bin/kollamity"; exit 1; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish release
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Check the artifact
+        run: (cd dist && sha256sum -c SHA256SUMS)
+      - name: Attest provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.deb
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.build.outputs.version }}
+        run: |
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --generate-notes --title "$TAG"
+      - name: Add the release to the LemcheNET apt repository
+        env:
+          # Fine-grained token with Contents: read and write on LemcheNET/products.lemche.net only.
+          TAG: v${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ secrets.LEMCHENET_APT_DISPATCH_TOKEN }}
+        # The nightly rebuild of products.lemche.net/apt picks the release up if this fails.
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::LEMCHENET_APT_DISPATCH_TOKEN is not set: the release reaches products.lemche.net/apt at the nightly rebuild."
+            exit 0
+          fi
+          gh api repos/LemcheNET/products.lemche.net/dispatches -f event_type=apt-release \
+            -f "client_payload[repository]=$GITHUB_REPOSITORY" -f "client_payload[tag]=$TAG" \
+            || echo "::warning::The dispatch failed: the release reaches products.lemche.net/apt at the nightly rebuild."

@@ -6,12 +6,54 @@
 `crates/core` does everything that needs no window and must not depend on Qt. `crates/app` holds the
 bridge and the QML. Tests use a pretend host and never touch a real Ollama.
 
-## Before the repository is published
+The tests need `qml6-module-qttest` besides the packages in [README.md](README.md#build), and
+`shellcheck`. `make audit` needs `cargo-deny`, and `make deb` needs `nfpm`.
 
-The organisation's rules need an issue for each new runtime dependency and network host:
+## Open the pull request
+
+Push a branch and open a pull request to `main`. These checks run on it:
+
+| Check | What it runs |
+| :-- | :-- |
+| `dco` | Every commit has a `Signed-off-by:` line |
+| `test` | `make test`, on Ubuntu 26.04 |
+| `audit` | `make audit`; also every week, since a library can get an advisory at any time |
+| `Build and smoke-test .deb` | `make deb`, installs the package with apt, opens the window offscreen, removes the package |
+| `dependency-review` | No new dependency with a known vulnerability |
+| `analyze (actions)`, `analyze (python)`, `analyze (rust)` | CodeQL code scanning |
+
+They are meant to be required. Until the maintainer adds the branch rules for `main`, nothing
+enforces them.
+
+Forgot a sign-off? `git rebase --signoff origin/main && git push --force-with-lease`.
+
+## Workflows and dependencies
+
+- Every action is pinned to a full commit SHA with its version in a comment. Dependabot proposes
+  updates of the actions and the Rust libraries weekly.
+- Give a workflow the least permissions it needs, at job level. Only the `Publish release` job may
+  write to the repository's contents, and it runs nothing but pinned GitHub actions and `gh`.
+- A tool a workflow downloads is pinned to a version and checked against its sha256: `nfpm` in
+  `release.yml`, `cargo-deny` in `test.yml`. Dependabot does not update these, nor `RUST_VERSION`.
+
+A new runtime dependency or network host needs an issue first. Those of today have none yet:
 
 - runtime dependencies: Qt 6, Kirigami and the QML modules in `packaging/nfpm.yaml`;
 - network hosts: `huggingface.co`, for the search and the update check; `registry.ollama.ai` and
   `api.github.com`, for the update check.
 
-Still to add: the GitHub workflows, Dependabot and `site/`.
+Still to add: `site/`.
+
+## Releasing (maintainers)
+
+Raise `VERSION` in a pull request, and the version in `Cargo.toml` with it. When a push to `main`
+changes `VERSION`, the `Release` workflow builds the `.deb`, attests its build provenance, creates the
+release `v<VERSION>` and asks products.lemche.net to add it to the apt repository. A push that leaves
+`VERSION` alone never releases, even when that version has no release yet.
+
+To release the version that `main` already holds, such as the first one, or when the run was
+cancelled, start the workflow by hand. **This publishes:**
+
+```bash
+gh workflow run release.yml --repo LemcheNET/kollamity --ref main
+```
