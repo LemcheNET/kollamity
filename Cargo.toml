@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+license = "MIT"
+repository = "https://github.com/LemcheNET/kollamity"
+publish = false
+
+[workspace.dependencies]
+cxx = "1"
+cxx-qt = "0.10"
+cxx-qt-build = "0.10"
+cxx-qt-lib = { version = "0.10", features = ["qt_gui", "qt_qml", "qt_quickcontrols"] }
+cxx-qt-lib-extras = "0.10"
+kollamity-core = { path = "crates/core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+ureq = { version = "3.6", default-features = false, features = ["json", "rustls", "platform-verifier"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"

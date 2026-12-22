@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Kollamity
+GenericName=Ollama Model Manager
+Comment=Manage the models on your Ollama hosts
+Exec=kollamity
+Icon=applications-system
+Categories=Development;Qt;KDE;
+Keywords=ollama;llm;model;ai;

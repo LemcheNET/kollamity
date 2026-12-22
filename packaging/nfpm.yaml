@@ -1,0 +1,33 @@
+# The kollamity .deb, built with nfpm (https://nfpm.goreleaser.com) by tools/build-deb.sh, which puts
+# the libraries that the program needs in the place of @LIBRARIES@.
+name: kollamity
+arch: amd64
+platform: linux
+version: ${VERSION}
+version_schema: semver
+section: utils
+priority: optional
+maintainer: LemcheNET <https://github.com/LemcheNET>
+description: |
+  Manage the models on your Ollama hosts from a KDE window.
+  This early version lists the models of one host.
+homepage: https://github.com/LemcheNET/kollamity
+license: MIT
+
+depends:
+  - "@LIBRARIES@"
+  - qml6-module-org-kde-desktop
+  - qml6-module-org-kde-kirigami
+  - qml6-module-qtqml-workerscript
+  - qml6-module-qtquick-controls
+  - qml6-module-qtquick-layouts
+  - qml6-module-qtquick-window
+suggests:
+  - ollama
+
+contents:
+  - {src: ./target/release/kollamity, dst: /usr/bin/kollamity, file_info: {mode: 0755}}
+  - {src: ./packaging/net.lemche.kollamity.desktop, dst: /usr/share/applications/net.lemche.kollamity.desktop, file_info: {mode: 0644}}
+  - {src: ./README.md, dst: /usr/share/doc/kollamity/README.md, file_info: {mode: 0644}}
+  - {src: ./LICENSE, dst: /usr/share/doc/kollamity/copyright, file_info: {mode: 0644}}
+  - {src: ./dist/THIRD-PARTY.txt, dst: /usr/share/doc/kollamity/THIRD-PARTY.txt, file_info: {mode: 0644}}
