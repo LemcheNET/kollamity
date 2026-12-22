@@ -22,7 +22,16 @@ built on the host has no registry to compare with, and is shown as local only.
 
 ## Install
 
-There is no release yet. Build from source.
+For Kubuntu 26.04 on amd64. The package fits only the Ubuntu release it is built on. Add the
+[repository of all LemcheNET products](https://products.lemche.net/#apt) once, then install:
+
+```bash
+curl -fsSLo /tmp/lemchenet-archive-keyring.deb https://products.lemche.net/apt/lemchenet-archive-keyring.deb
+sudo apt install /tmp/lemchenet-archive-keyring.deb
+sudo apt update && sudo apt install kollamity
+```
+
+[SECURITY.md](SECURITY.md#verifying-a-release) explains how to verify a release.
 
 ## Build
 
@@ -89,7 +98,9 @@ Tested on 2026-12-22 on Kubuntu 26.04, amd64.
 | Update check against the real registries and GitHub, 40 models | Offscreen, by hand | Passed; one model's repository no longer answers for it |
 | `make test`, `make audit`, the `.deb` installed, opened and removed | GitHub Actions, Ubuntu 26.04, offscreen | Passed |
 | When the `Release` workflow publishes | Its version step run by hand in a scratch repository | Passed |
-| Publishing a release, the apt repository | | **Untested** |
+| Release 0.1.0 | Published by the `Release` workflow, started by hand. Checksum compared; provenance record read, its signature not verified | Passed |
+| Installing 0.1.0 from the apt repository | The steps under Install in a clean Ubuntu 26.04 container; window opened offscreen, package removed | Passed |
+| A release started by raising `VERSION` | | **Untested** |
 | Updating a model | Pretend host only | **Untested** |
 | A successful pull from a real registry | Only a failing one was tried | **Untested** |
 | Hugging Face search from the window | Pretend site; the real answers were looked at by hand | **Untested** |
