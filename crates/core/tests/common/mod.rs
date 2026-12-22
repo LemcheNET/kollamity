@@ -84,7 +84,7 @@ pub fn healthy(asked: &str) -> (&'static str, &'static str) {
             "200 OK",
             r#"{"models":[
               {"name":"qwen3:8b","size":5200000000,"modified_at":"2026-12-01T10:00:00+01:00",
-               "digest":"aa","capabilities":["completion","tools"],
+               "digest":"aa","capabilities":["completion","tools","thinking"],
                "details":{"parameter_size":"8.2B","quantization_level":"Q4_K_M","families":null}},
               {"name":"nomic-embed-text:latest","size":274302450,"digest":"bb",
                "modified_at":"2026-11-02T09:00:00+01:00","capabilities":["embedding"],
@@ -104,7 +104,8 @@ pub fn healthy(asked: &str) -> (&'static str, &'static str) {
         asked if asked.starts_with("POST /api/show") => (
             "200 OK",
             r#"{"modelfile":"FROM /m/sha256-00000000000000000000000000000000000000000000000000000000000000aa\nFROM /m/sha256-00000000000000000000000000000000000000000000000000000000000000bb",
-              "capabilities":["completion"]}"#,
+              "capabilities":["completion","thinking"],
+              "thinking":{"values":[false,"low","high"],"default":"low"}}"#,
         ),
         "POST /api/pull" | "POST /api/create" => (
             "200 OK",

@@ -6,6 +6,7 @@ pub mod host;
 pub mod hub;
 pub mod meters;
 pub mod modelfile;
+mod template;
 pub mod updates;
 
 pub use host::{Host, Loaded, Model, Snapshot};

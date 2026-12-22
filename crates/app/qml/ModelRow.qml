@@ -11,6 +11,8 @@ Rectangle {
     required property int index
     required property var columns
     required property var capabilities
+    // How much the model can be asked to think, in short.
+    property string levels
     readonly property var entry: modelData
     readonly property var running: entry.hosts.filter(host => host.running)
     readonly property var idle: entry.hosts.filter(host => !host.running)
@@ -118,12 +120,28 @@ Rectangle {
         Repeater {
             model: row.capabilities
             Cell {
+                id: ability
                 required property string modelData
                 readonly property bool able: row.entry.capabilities.includes(modelData)
+                readonly property var thinking: modelData === "thinking" && able ? row.entry.thinking : null
+                readonly property string inWords: {
+                    if (!thinking)
+                        return "";
+                    if (thinking.levels.length === 0)
+                        return qsTr("The host does not say how much this model can be asked to think.");
+                    return qsTr("Can be asked to think: %1. Default: %2.").arg(thinking.levels.join(", ")).arg(thinking.default || qsTr("not known")) + (thinking.from_template ? " " + qsTr("Read from the model's template: Ollama does not say.") : "");
+                }
                 column: "can_" + modelData
                 Accessible.name: able ? modelData : ""
+                Accessible.description: inWords
+                font.italic: thinking?.from_template ?? false
                 // The host may not know what a model can do.
-                text: able ? "✓" : row.entry.capabilities.length === 0 ? "?" : ""
+                text: able ? (modelData === "thinking" ? row.levels : "✓") : row.entry.capabilities.length === 0 ? "?" : ""
+                HoverHandler {
+                    id: abilityHover
+                }
+                Controls.ToolTip.visible: abilityHover.hovered && inWords.length > 0
+                Controls.ToolTip.text: inWords
             }
         }
         Cell {

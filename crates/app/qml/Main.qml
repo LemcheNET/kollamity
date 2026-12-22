@@ -52,11 +52,25 @@ Kirigami.ApplicationWindow {
         const wanted = [
             ...capabilities.map(name => ["can_" + name, unit * Math.max(3.2, name.length * 0.5 + 0.4)]),
             ["quantisation", unit * 6.2], ["parameters", unit * 5.5], ["modified", unit * 5.2]];
-        for (const [name, width] of wanted) {
+        // The levels of thinking need more than a tick does. Where there is no room, they are cut short.
+        const levels = unit * (Math.max(0, ...models.map(model => levelsOf(model).length)) * 0.34 + 0.3);
+        for (let [name, width] of wanted) {
+            if (name === "can_thinking" && room >= levels + gap)
+                width = Math.max(width, levels);
             widths[name] = room >= width + gap ? width : 0;
             room -= widths[name] ? width + gap : 0;
         }
         return widths;
+    }
+
+    // How much a model can be asked to think, with a star at the default: `off · low* · high`.
+    function levelsOf(model: var): string {
+        if (!model.capabilities.includes("thinking"))
+            return "";
+        // Null: the host is being asked. None at all: it does not say.
+        if (!model.thinking)
+            return "✓";
+        return model.thinking.levels.map(level => level === model.thinking.default ? level + "*" : level).join(" · ") || "✓ ?";
     }
 
     function capabilityTitle(name: string): string {
@@ -91,6 +105,11 @@ Kirigami.ApplicationWindow {
         case "update":
             return ["new", "failed", "current", "local", ""].indexOf(model.update);
         default:
+            // Those with levels of their own, those that are on or off, those that do not say, the rest.
+            if (sortedBy === "can_thinking") {
+                const levels = model.thinking?.levels ?? [];
+                return !model.capabilities.includes("thinking") ? 3 : levels.length === 0 ? 2 : levels.every(level => level === "on" || level === "off") ? 1 : 0;
+            }
             // What can do it comes first.
             if (sortedBy.startsWith("can_"))
                 return model.capabilities.includes(sortedBy.slice(4)) ? 0 : 1;
@@ -128,7 +147,7 @@ Kirigami.ApplicationWindow {
     property Controls.CheckBox dailyBox
 
     title: "Kollamity"
-    width: Kirigami.Units.gridUnit * 97
+    width: Kirigami.Units.gridUnit * 99
     height: Kirigami.Units.gridUnit * 42
 
     onClosing: close => {
@@ -297,6 +316,7 @@ Kirigami.ApplicationWindow {
                 width: ListView.view.width
                 columns: window.columns
                 capabilities: window.capabilities
+                levels: window.levelsOf(modelData)
                 onRun: address => manager.runModel(address, entry.name)
                 onStop: address => manager.stopModel(address, entry.name)
                 onDetails: detailsDialog.show(entry)
