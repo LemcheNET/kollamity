@@ -29,5 +29,5 @@ Every `.deb` comes from the `Release` workflow on `main`, never from a laptop:
 - the apt repository is signed; `apt` checks the signature against the key the
   `lemchenet-archive-keyring` package installs.
 
-Release 0.1.0 is not an immutable release: GitHub does not lock its tag and files. Its attestation
-still shows whether a `.deb` is the one that the workflow built.
+Release 0.1.0 is not an immutable release: a rule of the repository protects its tag, but GitHub does
+not lock its files. Its attestation still shows whether a `.deb` is the one that the workflow built.
