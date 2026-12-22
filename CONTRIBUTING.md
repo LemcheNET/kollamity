@@ -44,7 +44,11 @@ A new runtime dependency or network host needs an issue first. These are agreed:
   `api.github.com`, for the update check
   ([issue 4](https://github.com/LemcheNET/kollamity/issues/4)).
 
-Still to add: `site/`.
+## The product page
+
+`site/` is <https://products.lemche.net/kollamity/>. The `Pages` workflow publishes it when a push to
+`main` changes it. The page describes the released version; what is only on `main` is marked as such. The
+pictures show the real window with pretend hosts. Never use a picture of real ones.
 
 ## Releasing (maintainers)
 
