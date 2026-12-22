@@ -44,6 +44,14 @@ Main {
             sortBy("running");
             check("the version", [rows[0].version, rows[1].version], ["8b", "latest"]);
             check("nothing is checked unasked", rows.map(model => model.update), ["", ""]);
+            check("nor is Ollama", [dailyBox.checked, hosts[0].newer, hosts[0].current], [false, "", false]);
+            dailyBox.click();
+            check("the daily check is on", [dailyBox.checked, manager.daily], [true, true]);
+        }],
+        [() => hosts[0].newer, () => {
+            check("Ollama's update, by itself", hosts[0].newer, "0.40.25");
+            check("no model is checked by itself", rows.map(model => model.update), ["", ""]);
+            manager.poll();
             manager.checkUpdates();
         }],
         [() => !manager.checking, () => {

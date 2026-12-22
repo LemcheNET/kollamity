@@ -125,6 +125,7 @@ Kirigami.ApplicationWindow {
     readonly property alias removeDialog: removeDialog
     readonly property alias detailsDialog: detailsDialog
     readonly property alias mapDialog: mapDialog
+    property Controls.CheckBox dailyBox
 
     title: "Kollamity"
     width: Kirigami.Units.gridUnit * 97
@@ -344,9 +345,26 @@ Kirigami.ApplicationWindow {
                         }
                     }
 
-                    Kirigami.Heading {
-                        level: 2
-                        text: qsTr("Hosts")
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Kirigami.Heading {
+                            Layout.fillWidth: true
+                            level: 2
+                            text: qsTr("Hosts")
+                        }
+                        Controls.CheckBox {
+                            id: daily
+                            text: qsTr("Look for a new Ollama daily")
+                            checked: manager.daily
+                            onToggled: {
+                                manager.checkDaily(checked);
+                                // A click breaks the binding, and the change may have failed.
+                                checked = Qt.binding(() => manager.daily);
+                            }
+                            Component.onCompleted: window.dailyBox = daily
+                            Controls.ToolTip.visible: hovered
+                            Controls.ToolTip.text: qsTr("Asks GitHub for the latest release, while this window is open. Nothing is installed.")
+                        }
                     }
                     GridLayout {
                         Layout.fillWidth: true

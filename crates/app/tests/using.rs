@@ -47,6 +47,7 @@ fn main() -> ExitCode {
         .env("HOME", home.path())
         .env("XDG_CONFIG_HOME", home.path())
         .env("XDG_CACHE_HOME", home.path())
+        .env("XDG_STATE_HOME", home.path().join("state"))
         .output()
         .unwrap();
     let messages = String::from_utf8_lossy(&output.stderr);
@@ -67,6 +68,12 @@ fn main() -> ExitCode {
     assert_eq!(host.sent("DELETE /api/delete"), [r#"{"model":"qwen3:8b"}"#]);
     let saved = fs::read_to_string(&config).unwrap();
     assert!(saved.contains("http://127.0.0.1:1\"") && saved.contains("claude-"), "{saved}");
+    assert!(saved.contains("daily_check = true"), "{saved}");
+    // Once by itself and once when told to, though the window looked at the time more often.
+    assert_eq!(hub.sent("GET /repos/ollama/ollama/releases/latest").len(), 2);
+    let release = home.path().join("state/kollamity/ollama-release.json");
+    let release = fs::read_to_string(release).unwrap();
+    assert!(release.contains("0.40.25"), "{release}");
     println!("the window works");
     ExitCode::SUCCESS
 }

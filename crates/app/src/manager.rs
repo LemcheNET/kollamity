@@ -14,7 +14,7 @@ use kollamity_core::{
     hub,
     meters::Meters,
     modelfile::Recipe,
-    updates::{self, Sites},
+    updates::{self, Release, Sites},
 };
 use serde_json::{Value, json};
 use std::{
@@ -70,6 +70,7 @@ mod ffi {
         #[qproperty(QString, problem)]
         #[qproperty(bool, checking)]
         #[qproperty(QString, check_result)]
+        #[qproperty(bool, daily)]
         #[qproperty(QString, picture)]
         #[qproperty(bool, settled)]
         type Manager = super::ManagerRust;
@@ -144,6 +145,10 @@ mod ffi {
         #[qinvokable]
         fn check_updates(self: Pin<&mut Manager>);
 
+        /// Switches the daily look for a newer Ollama on or off, and saves that.
+        #[qinvokable]
+        fn check_daily(self: Pin<&mut Manager>, on: bool);
+
         /// Asks for everything about a model. The answer arrives in `details`.
         #[qinvokable]
         fn describe(self: Pin<&mut Manager>, address: &QString, model: &QString);
@@ -182,6 +187,8 @@ pub struct ManagerRust {
     problem: QString,
     checking: bool,
     check_result: QString,
+    /// Look for a newer Ollama once a day, without being asked.
+    daily: bool,
     picture: QString,
     /// Every host has answered, or failed to, at least once. For the tests.
     settled: bool,
@@ -200,11 +207,17 @@ impl Default for ManagerRust {
         let mut problem = String::new();
         let state = if let Some(address) = options.and_then(|options| options.host.clone()) {
             let host = Entry { name: address.clone(), address, ..Entry::default() };
-            State::new(Config { blocked_prefixes: Vec::new(), hosts: vec![host] }, None)
+            State::new(Config { hosts: vec![host], ..Config::default() }, None)
         } else {
             let path = Config::path();
             match Config::load(&path) {
-                Ok(config) => State::new(config, Some(path)),
+                Ok(config) => {
+                    let mut state = State::new(config, Some(path));
+                    let path = Release::path();
+                    state.ollama = Release::load(&path);
+                    state.ollama_path = Some(path);
+                    state
+                }
                 Err(error) => {
                     // Saving would replace a file that a small correction may repair.
                     problem = format!("{error}. Changes are not saved until this is corrected.");
@@ -224,6 +237,7 @@ impl Default for ManagerRust {
             problem: QString::from(&problem),
             checking: false,
             check_result: QString::default(),
+            daily: state.config.daily_check,
             picture: options.map_or_else(QString::default, |o| QString::from(&o.picture)),
             settled: false,
             state,
@@ -286,6 +300,38 @@ impl ffi::Manager {
         for address in hosts.collect::<Vec<_>>() {
             self.as_mut().ask(address);
         }
+        let now = updates::now();
+        if self.rust().state.due(now) {
+            self.look_for_ollama(now);
+        }
+    }
+
+    /// The daily check: Ollama only, because a registry would hear the names of the models.
+    fn look_for_ollama(mut self: Pin<&mut Self>, now: u64) {
+        self.as_mut().rust_mut().state.ask_ollama(now);
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            // Without an answer the card keeps the last one and says how old it is.
+            let Ok(latest) = updates::latest_ollama(&sites()) else { return };
+            let _ = qt.queue(move |mut manager| {
+                manager.as_mut().rust_mut().state.ollama_is(latest, updates::now());
+                manager.show();
+            });
+        });
+    }
+
+    fn check_daily(mut self: Pin<&mut Self>, on: bool) {
+        let result = self.as_mut().rust_mut().state.change(|config| {
+            config.daily_check = on;
+            Ok(())
+        });
+        // Without a path the problem is another one: the file could not be read.
+        if self.rust().state.path.is_some() {
+            self.as_mut().set_problem(complaint(result));
+        }
+        let on = self.rust().state.config.daily_check;
+        self.as_mut().set_daily(on);
+        self.poll();
     }
 
     fn ask(mut self: Pin<&mut Self>, address: String) {
@@ -598,6 +644,7 @@ impl ffi::Manager {
         }
         self.as_mut().set_checking(true);
         self.as_mut().set_check_result(QString::from("Checking…"));
+        self.as_mut().rust_mut().state.ask_ollama(updates::now());
         let names = self.as_mut().rust_mut().state.start_check();
         self.as_mut().show();
         let qt = self.qt_thread();
@@ -636,7 +683,9 @@ impl ffi::Manager {
             let _ = qt.queue(move |mut manager| {
                 let mut said = Vec::new();
                 match ollama {
-                    Ok(latest) => manager.as_mut().rust_mut().state.ollama = Some(latest),
+                    Ok(latest) => {
+                        manager.as_mut().rust_mut().state.ollama_is(latest, updates::now());
+                    }
                     Err(error) => said.push(format!("Ollama's releases: {error}")),
                 }
                 said.insert(

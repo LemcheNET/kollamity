@@ -7,10 +7,11 @@ use kollamity_core::{
     host::{Progress, is_local},
     human_memory, human_size,
     meters::Reading,
-    updates::{built_here, newer},
+    updates::{self, Release, built_here},
 };
 use serde_json::{Value, json};
 use std::{
+    cmp::Ordering as Order,
     collections::BTreeMap,
     path::PathBuf,
     sync::{
@@ -81,8 +82,10 @@ pub struct State {
     pub config: Config,
     /// Where they are saved. `None`: they are not.
     pub path: Option<PathBuf>,
-    /// The latest release of Ollama, once it has been looked up.
-    pub ollama: Option<String>,
+    /// The latest release of Ollama, as far as is known.
+    pub ollama: Release,
+    /// Where that is saved. `None`: it is not.
+    pub ollama_path: Option<PathBuf>,
     /// What the registries said, by name.
     latest: BTreeMap<String, Latest>,
     looks: BTreeMap<String, Look>,
@@ -96,7 +99,8 @@ impl State {
         Self {
             config,
             path,
-            ollama: None,
+            ollama: Release::default(),
+            ollama_path: None,
             latest: BTreeMap::new(),
             looks: BTreeMap::new(),
             jobs: Vec::new(),
@@ -170,6 +174,30 @@ impl State {
         names
     }
 
+    /// Whether it is time to look for a newer Ollama without being asked.
+    pub fn due(&self, now: u64) -> bool {
+        self.config.daily_check && self.ollama.due(now)
+    }
+
+    /// Notes that GitHub is being asked for Ollama's latest release.
+    pub fn ask_ollama(&mut self, now: u64) {
+        self.ollama.tried = now;
+        self.remember();
+    }
+
+    /// Takes in the version that GitHub named.
+    pub fn ollama_is(&mut self, version: String, now: u64) {
+        self.ollama = Release { version, checked: now, tried: now };
+        self.remember();
+    }
+
+    fn remember(&self) {
+        // If it cannot be saved it is asked again after a restart, which is no reason to stop.
+        if let Some(Err(error)) = self.ollama_path.as_ref().map(|path| self.ollama.save(path)) {
+            eprintln!("kollamity: {error}");
+        }
+    }
+
     /// Takes in what a registry said.
     pub fn checked(&mut self, name: String, latest: Latest) {
         self.latest.insert(name, latest);
@@ -184,9 +212,12 @@ impl State {
     /// The cards of the hosts.
     pub fn hosts(&self) -> Value {
         let unknown = Look::default();
+        let age = self.ollama.age(updates::now()).unwrap_or_default();
         let cards = self.config.hosts.iter().map(|host| {
             let look = self.looks.get(&host.address).unwrap_or(&unknown);
             let found = look.found.as_ref();
+            let latest = &self.ollama.version;
+            let order = found.and_then(|found| updates::compare(latest, &found.version));
             let size: u64 = found.map_or(0, |f| f.models.iter().map(|model| model.size).sum());
             let loaded = found.map_or(&[][..], |found| &found.loaded).iter().map(|model| {
                 let ram = model.size.saturating_sub(model.size_vram);
@@ -207,10 +238,9 @@ impl State {
                 "online": found.is_some(),
                 "error": look.error,
                 "version": found.map_or("", |found| &found.version),
-                "newer": match (&self.ollama, found) {
-                    (Some(latest), Some(found)) if newer(latest, &found.version) => latest,
-                    _ => "",
-                },
+                "newer": if order == Some(Order::Greater) { latest } else { "" },
+                "current": order.is_some_and(Order::is_le),
+                "checked": age,
                 "count": found.map_or(0, |found| found.models.len()),
                 "size": human_size(size),
                 "insecure": host.address.starts_with("http://") && !is_local(&host.address),
@@ -529,7 +559,7 @@ mod tests {
     }
 
     fn state(hosts: Vec<Entry>) -> State {
-        State::new(Config { blocked_prefixes: vec![], hosts }, None)
+        State::new(Config { hosts, ..Config::default() }, None)
     }
 
     #[test]
@@ -605,8 +635,37 @@ mod tests {
         pulled.models[0].digest = "other".into();
         state.answer("box", Ok(pulled));
         assert_eq!(now(&state)[0], "current");
-        state.ollama = Some("2".into());
-        assert_eq!(state.hosts()[0]["newer"], "2");
+    }
+
+    #[test]
+    fn a_card_says_whether_its_ollama_is_the_latest() {
+        let mut state = state(vec![entry("box", false, "")]);
+        state.answer("box", Ok(found(&[], &[])));
+        let now = updates::now();
+        let card = |state: &State| {
+            let card = &state.hosts()[0];
+            (card["newer"].clone(), card["current"].clone(), card["checked"].clone())
+        };
+        assert_eq!(card(&state), (json!(""), json!(false), json!("")), "not known yet");
+        state.ollama_is("2".into(), now);
+        assert_eq!(card(&state), (json!("2"), json!(false), json!("")));
+        state.ollama_is("1".into(), now);
+        assert_eq!(card(&state), (json!(""), json!(true), json!("")));
+        // A try without an answer leaves the last one, which grows old.
+        state.ollama_is("1".into(), now - 3 * 24 * 60 * 60);
+        state.ask_ollama(now);
+        assert_eq!(card(&state), (json!(""), json!(true), json!("3 days ago")));
+    }
+
+    #[test]
+    fn ollama_is_looked_up_unasked_only_when_that_is_switched_on() {
+        let mut state = state(vec![]);
+        let now = updates::now();
+        assert!(!state.due(now));
+        state.config.daily_check = true;
+        assert!(state.due(now));
+        state.ask_ollama(now);
+        assert!(!state.due(now));
     }
 
     #[test]

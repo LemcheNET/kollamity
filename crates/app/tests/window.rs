@@ -21,6 +21,7 @@ fn run(host: &str, home: &Path) -> String {
         .env("HOME", home)
         .env("XDG_CONFIG_HOME", home)
         .env("XDG_CACHE_HOME", home)
+        .env("XDG_STATE_HOME", home)
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
