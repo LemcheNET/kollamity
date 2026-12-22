@@ -1,9 +1,24 @@
 # Kollamity
 
-A KDE Plasma application that will manage the models on several Ollama hosts from one window.
-[docs/SPEC.md](docs/SPEC.md) describes what it is meant to become.
+A KDE Plasma application that manages the models on several Ollama hosts from one window: a
+graphical front to the `ollama` commands. [docs/SPEC.md](docs/SPEC.md) says what is still to come.
 
-**This version lists the models of one host.** It changes nothing on the host.
+| `ollama` | In Kollamity |
+| :-- | :-- |
+| `list`, `ps` | A table of models, sorted by any column, and a card for each host |
+| `run`, `stop` | Run and Stop load and unload a model. There is no chat |
+| `pull` | Pull model: type or paste a name, or search Hugging Face |
+| `create` | Build model: fill in the form, or import a Modelfile |
+| `show`, `cp`, `rm` | The menu at the end of a model's row |
+
+A column for each capability shows what a model can do; `?` means that the host does not say.
+
+Files are shown in GB, as `ollama list` does, and memory in GiB, as Plasma does.
+
+The version of a model is its tag and the start of its digest. **Check for updates** compares every
+digest with the model's registry, and each host's Ollama with the latest release. It installs nothing:
+**Update** on a row pulls the newer model. Ollama itself is updated the way it was installed. A model
+built on the host has no registry to compare with, and is shown as local only.
 
 ## Install
 
@@ -14,7 +29,7 @@ There is no release yet. Build from source.
 Needs Rust 1.93 or later and, on Kubuntu 26.04:
 
 ```bash
-sudo apt install build-essential qt6-base-dev qt6-declarative-dev qml6-module-org-kde-desktop qml6-module-org-kde-kirigami qml6-module-qtqml-workerscript qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window
+sudo apt install build-essential qt6-base-dev qt6-declarative-dev qml6-module-org-kde-desktop qml6-module-org-kde-kirigami qml6-module-qtqml-workerscript qml6-module-qtquick-controls qml6-module-qtquick-dialogs qml6-module-qtquick-layouts qml6-module-qtquick-window
 ```
 
 ```bash
@@ -27,13 +42,37 @@ make run
 kollamity [--host <address>] [--picture <file.png>]
 ```
 
-The default host is `http://localhost:11434`. Another address can be typed in the window; it is not
-saved. `--picture` saves a picture of the window and closes it, for the tests.
+`--host` shows that host only and saves nothing. `--picture` saves a picture of the window and closes
+it, for the tests.
+
+Hosts are kept in `~/.config/kollamity/config.toml`. Two instances that use the same model
+folder are linked with "Shares models with", so that each model is shown once. A read-only host only runs and
+stops models. Names that start with one of `blocked_prefixes` cannot be pulled, built or copied to;
+that list is edited in the file.
+
+```toml
+blocked_prefixes = ["claude-"]
+
+[[host]]
+name = "GPU"
+address = "http://localhost:11434"
+
+[[host]]
+name = "CPU"
+address = "http://localhost:11435"
+store = "http://localhost:11434"  # shares the models of this host
+read_only = true
+```
+
+How many models can run at once is up to each host (`OLLAMA_MAX_LOADED_MODELS`).
 
 ## Network
 
-Requests go only to the host you name. No proxy from the environment is used, redirects are not
-followed and TLS certificates are checked against the system's store. There is no telemetry.
+Requests go to the hosts you add. Only when you search, they also go to `huggingface.co`; only when you
+check for updates, to `registry.ollama.ai`, `huggingface.co` and `api.github.com`. The registries are
+asked for the names of your models, except those that are known to be built on the host. Ollama's own library
+has no public search API, so it is not searched. No proxy from the environment is used, redirects are
+not followed and TLS certificates are checked against the system's store. There is no telemetry.
 
 ## Status
 
@@ -41,15 +80,19 @@ Tested on 2026-12-22 on Kubuntu 26.04, amd64.
 
 | What | How | Result |
 | :-- | :-- | :-- |
-| Client: healthy, error, redirect, nonsense, silent and absent host | `make test`, pretend host | Passed |
-| Window opens against a healthy and a broken host | `make test`, offscreen | Passed |
-| Model list from a real local Ollama 0.40.21 | Offscreen picture | Listed |
+| Client, Modelfile, settings, meters | `make test`, pretend hosts | Passed |
+| Window: sort, check for updates, stop, search, pull, build, copy, remove, add a host | `make test`, script in the real window, offscreen | Passed |
+| Build from a GGUF file, derive, run, stop, copy, remove | `crates/core/tests/live.rs`, Ollama 0.40.21 made for it, an embedding model on the CPU | Passed |
+| Two real hosts with a shared store, shown | Offscreen picture; nothing was changed on them | Passed |
 | Libraries: advisories, licences, sources | `make audit` | Passed |
-| `.deb` package, nfpm 2.49.0 | `make deb`; contents and dependencies inspected; `apt-get install -s`; unpacked program run offscreen | Passed |
-| `.deb` installed on the system, started from the menu | | **Untested** |
-| Window on a Plasma desktop, light theme, keyboard use | | **Untested** |
-| Remote host, HTTPS | | **Untested** |
-| Shell scripts | `make test` with shellcheck | Passed |
+| `.deb`, nfpm 2.49.0 | Contents, `apt-get install -s`, unpacked program offscreen | Passed |
+| Update check against the real registries and GitHub, 40 models | Offscreen, by hand | Passed; one model's repository no longer answers for it |
+| Updating a model | Pretend host only | **Untested** |
+| A successful pull from a real registry | Only a failing one was tried | **Untested** |
+| Hugging Face search from the window | Pretend site; the real answers were looked at by hand | **Untested** |
+| Installed `.deb`, dark theme, keyboard use | | **Untested** |
+| Host on another computer, HTTPS | | **Untested** |
+| NVIDIA graphics cards | Not read; shown as unavailable | Missing |
 
 ## Licence
 

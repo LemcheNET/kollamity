@@ -1,6 +1,7 @@
 # Kollamity: specification
 
-Status: draft, 2026-12-22. Milestone 1 is built; see the README for what was tested.
+Status: draft, 2026-12-22. Milestones 1 to 4 are built, except what
+[Not built yet](#not-built-yet) lists; see the README for what was tested.
 
 ## Summary
 
@@ -23,8 +24,8 @@ is GPL-3.0 and Kollamity is MIT, so **no LamaDeck code, text or artwork is copie
 | In version 1 | Out of version 1 |
 | :-- | :-- |
 | Saved list of hosts and their status | Chat |
-| Dashboard | Router or aggregator (LiteLLM) |
-| One model table across hosts | Web search, RAG, MCP |
+| Dashboard with cards for hosts and a table of models | Router or aggregator (LiteLLM) |
+| Hugging Face search for GGUF models | Web search, RAG, MCP; searching ollama.com |
 | Pull, update (pull again), delete, copy on the same host | Transferring models between hosts |
 | Load and unload | Starting, stopping or configuring the Ollama service |
 | Bulk actions across hosts | Resource meters for remote hosts |
@@ -51,7 +52,7 @@ The first machine Kollamity must work with. Read from `Sovereign-AI-Workstation/
 
 | Fact | Consequence for Kollamity |
 | :-- | :-- |
-| `ollama-gpu` on port 11434 and `ollama-cpu` on 11435 share one model store | List each model once per store, not twice (H7) |
+| `ollama-gpu` on port 11434 and `ollama-cpu` on 11435 share one model store | Show each model once per store, not twice (H7) |
 | Only the GPU instance writes the store | The CPU instance is a read-only host (H6) |
 | Ansible pins the Ollama version and SHA-256 and reinstalls when the installed version differs | Kollamity must not install Ollama: the next run would revert it, and the official script adds its own service |
 | The GPU instance keeps models loaded, and a timer restores the preload model after idle time | A load or unload may be undone. Say so on the host card (H8) |
@@ -95,7 +96,7 @@ The split keeps everything that can break testable without a display.
 | H4 | Warn when a remote host uses plain HTTP |
 | H5 | Removing a host removes only the entry, never anything on the host |
 | H6 | A host can be marked read-only. Actions that write its store are disabled |
-| H7 | Hosts can be assigned to a shared store. The model table shows one row per model per store, with the hosts that have it loaded. Delete names every affected host |
+| H7 | Hosts can be assigned to a shared store. The table shows one row per model per store, with the hosts that have it loaded. Delete names every affected host |
 | H8 | Each host has an optional free-text note, shown on its card |
 
 ### Dashboard
@@ -114,10 +115,11 @@ Remote hosts have no meters because the Ollama API documents no host statistics.
 
 | ID | Requirement |
 | :-- | :-- |
-| M1 | Table across hosts: host, name, size, parameter size, quantisation, modified, loaded. Sort and filter |
+| M1 | One table of models across hosts: name, version (tag and digest), parameter size, quantisation, size, date, where it runs, update, and a column for each capability that a host reports. Sort by any column; filter by name and by running |
 | M2 | Details: parameters, template, system prompt, licence, capabilities, Modelfile (read-only) |
-| M3 | Pull a model to one or more hosts, with progress and cancel |
+| M3 | Pull a model to one or more hosts, with progress and cancel. The name is typed or pasted, or found by searching Hugging Face's public API |
 | M4 | Update: pull the selected models again. The result says "updated" or "already current" by comparing digests before and after |
+| M11 | On request, compare each model's digest with its registry's manifest, without pulling. Models built on the host are not asked about |
 | M5 | Delete, with a confirmation that lists every model and host affected |
 | M6 | Copy a model to a new name on the same host |
 | M7 | Load with a chosen keep-alive; unload |
@@ -189,8 +191,9 @@ Kollamity itself is updated through the LemcheNET apt repository. It has no self
 - Ollama's local API has no authentication. Kollamity does not change that and never configures a
   host to listen on the network. For remote hosts, prefer an SSH tunnel or a firewall rule that
   admits only the managing computer.
-- Network traffic goes only to the configured hosts and, for the update check, `api.github.com`.
-  No telemetry.
+- Network traffic goes only to the configured hosts and, for the update checks, `api.github.com`,
+  `registry.ollama.ai` and `huggingface.co`, and,
+  when the user searches, `huggingface.co`. No telemetry.
 - Kollamity never runs as root and asks for no password.
 - Update commands come only from the user's own configuration file, never from a host or a download.
 - Text from hosts (names, templates, licences, errors) is shown as plain text.
@@ -242,7 +245,7 @@ workflows. No SonarQube.
 
 The organisation's rules need an issue first for each of these:
 
-- network host: `api.github.com`;
+- network hosts: `api.github.com`, `huggingface.co`, `registry.ollama.ai`;
 - runtime dependencies: Qt 6, Kirigami, Konsole (recommended, not required).
 
 ## Testing
@@ -267,6 +270,17 @@ Automated tests never call a live service or touch a real Ollama installation.
 | 5 | Updates and release | U1-U7; published in the apt repository |
 
 Milestone 1 tests the riskiest choice first. If CXX-Qt does not work out, only the UI layer changes.
+
+## Not built yet
+
+| ID | What is missing |
+| :-- | :-- |
+| D3 | NVIDIA graphics cards |
+| J2 | A button to try a failed job again |
+| M7, M10 | Choosing a keep-alive; the host's setting always applies |
+| M8 | Selecting several models at once. Several can be started one after another |
+| M9 | Editing the blocked prefixes in the window |
+| U2-U5, U7 | A daily check, remembering the last result, and running a host's update command |
 
 ## Roadmap: installation manager (not version 1)
 

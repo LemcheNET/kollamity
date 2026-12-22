@@ -10,7 +10,7 @@ priority: optional
 maintainer: LemcheNET <https://github.com/LemcheNET>
 description: |
   Manage the models on your Ollama hosts from a KDE window.
-  This early version lists the models of one host.
+  Run, stop, pull, copy, remove and build models on several hosts.
 homepage: https://github.com/LemcheNET/kollamity
 license: MIT
 
@@ -20,6 +20,7 @@ depends:
   - qml6-module-org-kde-kirigami
   - qml6-module-qtqml-workerscript
   - qml6-module-qtquick-controls
+  - qml6-module-qtquick-dialogs
   - qml6-module-qtquick-layouts
   - qml6-module-qtquick-window
 suggests:
@@ -28,6 +29,12 @@ suggests:
 contents:
   - {src: ./target/release/kollamity, dst: /usr/bin/kollamity, file_info: {mode: 0755}}
   - {src: ./packaging/net.lemche.kollamity.desktop, dst: /usr/share/applications/net.lemche.kollamity.desktop, file_info: {mode: 0644}}
+  - {src: ./packaging/icons/kollamity-32.png, dst: /usr/share/icons/hicolor/32x32/apps/kollamity.png, file_info: {mode: 0644}}
+  - {src: ./packaging/icons/kollamity-48.png, dst: /usr/share/icons/hicolor/48x48/apps/kollamity.png, file_info: {mode: 0644}}
+  - {src: ./packaging/icons/kollamity-64.png, dst: /usr/share/icons/hicolor/64x64/apps/kollamity.png, file_info: {mode: 0644}}
+  - {src: ./packaging/icons/kollamity-128.png, dst: /usr/share/icons/hicolor/128x128/apps/kollamity.png, file_info: {mode: 0644}}
+  - {src: ./packaging/icons/kollamity-256.png, dst: /usr/share/icons/hicolor/256x256/apps/kollamity.png, file_info: {mode: 0644}}
+  - {src: ./packaging/icons/kollamity-512.png, dst: /usr/share/icons/hicolor/512x512/apps/kollamity.png, file_info: {mode: 0644}}
   - {src: ./README.md, dst: /usr/share/doc/kollamity/README.md, file_info: {mode: 0644}}
   - {src: ./LICENSE, dst: /usr/share/doc/kollamity/copyright, file_info: {mode: 0644}}
   - {src: ./dist/THIRD-PARTY.txt, dst: /usr/share/doc/kollamity/THIRD-PARTY.txt, file_info: {mode: 0644}}

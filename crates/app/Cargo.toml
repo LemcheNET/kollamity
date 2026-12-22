@@ -14,6 +14,7 @@ cxx-qt.workspace = true
 cxx-qt-lib.workspace = true
 cxx-qt-lib-extras.workspace = true
 kollamity-core.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 
 [build-dependencies]
@@ -22,7 +23,12 @@ cxx-qt-build.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 
-# Not the workspace's lints: the bridge to Qt cannot do without unsafe code. It is all in view.rs.
+# Not the workspace's lints: the bridge to Qt cannot do without unsafe code. It is all in manager.rs.
 [lints.rust]
 unsafe_code = "deny"
 missing_docs = "warn"
+
+# Qt wants the main thread, which the usual test harness does not give.
+[[test]]
+name = "using"
+harness = false

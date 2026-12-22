@@ -36,7 +36,8 @@ fn run(host: &str, home: &Path) -> String {
     let messages = String::from_utf8_lossy(&output.stderr).into_owned();
     assert!(output.status.success(), "{messages}");
     assert!(picture.exists(), "{messages}");
-    assert!(!messages.contains("Main.qml"), "QML warnings: {messages}");
+    assert!(!messages.contains(".qml"), "QML warnings: {messages}");
+    assert!(!messages.contains("icon"), "{messages}");
     messages
 }
 
@@ -45,7 +46,10 @@ fn asks_the_host_for_its_models() {
     let home = tempfile::tempdir().unwrap();
     let fake = common::serve(common::healthy);
     run(&fake.address, home.path());
-    assert_eq!(*fake.asked.lock().unwrap(), ["/api/version", "/api/tags"]);
+    assert_eq!(
+        fake.asked.lock().unwrap().iter().map(|a| a.0.as_str()).collect::<Vec<_>>(),
+        ["GET /api/version", "GET /api/tags", "GET /api/ps"]
+    );
 }
 
 #[test]
