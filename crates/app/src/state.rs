@@ -4,7 +4,7 @@ use kollamity_core::{
     Error, Snapshot,
     config::Config,
     families::Map,
-    host::{Progress, is_local},
+    host::{Levels, Progress, is_local},
     human_memory, human_size,
     meters::Reading,
     updates::{self, Release, built_here},
@@ -88,6 +88,9 @@ pub struct State {
     pub ollama_path: Option<PathBuf>,
     /// What the registries said, by name.
     latest: BTreeMap<String, Latest>,
+    /// How much each model can think, by the version of Ollama and the digest: the same two always
+    /// give the same answer. `None` while the host is being asked.
+    levels: BTreeMap<(String, String), Option<Levels>>,
     looks: BTreeMap<String, Look>,
     jobs: Vec<Job>,
     last_job: i32,
@@ -102,6 +105,7 @@ impl State {
             ollama: Release::default(),
             ollama_path: None,
             latest: BTreeMap::new(),
+            levels: BTreeMap::new(),
             looks: BTreeMap::new(),
             jobs: Vec::new(),
             last_job: 0,
@@ -122,6 +126,33 @@ impl State {
             Ok(found) => (Some(found), String::new()),
             Err(error) => (None, error.to_string()),
         };
+    }
+
+    /// The models that can think, but of which it is not known how much. Notes that they are being
+    /// asked about. Each comes with its key for [`State::learned`].
+    pub fn unknown_levels(&mut self, address: &str) -> Vec<(String, (String, String))> {
+        let Some(found) = self.looks.get(address).and_then(|look| look.found.as_ref()) else {
+            return Vec::new();
+        };
+        let mut unknown = Vec::new();
+        for model in &found.models {
+            let key = (found.version.clone(), model.digest.clone());
+            let thinks = model.capabilities.iter().any(|what| what == "thinking");
+            if thinks && !self.levels.contains_key(&key) {
+                self.levels.insert(key.clone(), None);
+                unknown.push((model.name.clone(), key));
+            }
+        }
+        unknown
+    }
+
+    /// Takes in how much a model can think. `None`: it could not be asked, and may be again.
+    pub fn learned(&mut self, key: (String, String), levels: Option<Levels>) {
+        if levels.is_some() {
+            self.levels.insert(key, levels);
+        } else {
+            self.levels.remove(&key);
+        }
     }
 
     /// Changes the list of hosts and saves it. If it cannot be saved, nothing changes.
@@ -289,6 +320,9 @@ impl State {
                         }),
                     })
                 });
+                let levels = members.iter().find_map(|(_, found)| {
+                    self.levels.get(&(found.version.clone(), model.digest.clone()))?.as_ref()
+                });
                 // A model without a tag does not occur; Ollama adds `latest`.
                 let (title, version) = model.name.rsplit_once(':').unwrap_or((&model.name, ""));
                 cards.push(json!({
@@ -299,6 +333,7 @@ impl State {
                     "parameters": model.details.parameter_size,
                     "quantisation": model.details.quantization_level,
                     "capabilities": model.capabilities,
+                    "thinking": levels,
                     "bytes": model.size,
                     "size": human_size(model.size),
                     "modified": model.modified_at,
@@ -666,6 +701,43 @@ mod tests {
         assert!(state.due(now));
         state.ask_ollama(now);
         assert!(!state.due(now));
+    }
+
+    #[test]
+    fn a_model_is_asked_once_how_much_it_can_think() {
+        let mut state = state(vec![entry("cpu", true, "s"), entry("gpu", false, "s")]);
+        let thinking = |digest: &str| {
+            let mut found = found(&["a", "b"], &[]);
+            found.models[0].capabilities = vec!["thinking".into()];
+            found.models[0].digest = digest.into();
+            found
+        };
+        state.answer("cpu", Ok(thinking("1")));
+        let asked = state.unknown_levels("cpu");
+        assert_eq!(asked.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), ["a"]);
+        assert_eq!(state.models()[0]["thinking"], Value::Null);
+        // The other host has the same model, and the question is on its way.
+        state.answer("gpu", Ok(thinking("1")));
+        assert!(state.unknown_levels("gpu").is_empty());
+        // It could not be asked.
+        state.learned(asked[0].1.clone(), None);
+        let asked = state.unknown_levels("gpu");
+        assert_eq!(asked.len(), 1);
+        let levels = Levels {
+            levels: vec!["off".into(), "on".into()],
+            default: "on".into(),
+            from_template: true,
+        };
+        state.learned(asked[0].1.clone(), Some(levels));
+        assert!(state.unknown_levels("cpu").is_empty());
+        assert_eq!(
+            state.models()[0]["thinking"],
+            json!({"levels": ["off", "on"], "default": "on", "from_template": true})
+        );
+        assert_eq!(state.models()[1]["thinking"], Value::Null);
+        // A new version of the model may differ.
+        state.answer("gpu", Ok(thinking("2")));
+        assert_eq!(state.unknown_levels("gpu").len(), 1);
     }
 
     #[test]

@@ -10,7 +10,7 @@ use kollamity_core::{
     Error, Host,
     config::{Config, Entry},
     families,
-    host::Progress,
+    host::{Levels, Progress},
     hub,
     meters::Meters,
     modelfile::Recipe,
@@ -344,6 +344,44 @@ impl ffi::Manager {
             // Fails only if the window has gone.
             let _ = qt.queue(move |mut manager| {
                 manager.as_mut().rust_mut().state.answer(&address, found);
+                manager.as_mut().show();
+                manager.learn(address);
+            });
+        });
+    }
+
+    /// Asks a host how much its models can think. It tells this for one model at a time only, so each
+    /// is asked about once.
+    fn learn(mut self: Pin<&mut Self>, address: String) {
+        let unknown = self.as_mut().rust_mut().state.unknown_levels(&address);
+        if unknown.is_empty() {
+            self.set_settled(true);
+            return;
+        }
+        let qt = self.qt_thread();
+        thread::spawn(move || {
+            let host = Host::new(&address);
+            let mut gone = false;
+            let mut answers = Vec::new();
+            for (name, key) in unknown {
+                let levels = match &host {
+                    Ok(host) if !gone => match host.describe(&name) {
+                        Ok(about) => Some(about.levels()),
+                        // The host answers, but not about this one: asking again would not help.
+                        Err(Error::Status(..) | Error::Answer(_)) => Some(Levels::default()),
+                        Err(_) => {
+                            gone = true;
+                            None
+                        }
+                    },
+                    _ => None,
+                };
+                answers.push((key, levels));
+            }
+            let _ = qt.queue(move |mut manager| {
+                for (key, levels) in answers {
+                    manager.as_mut().rust_mut().state.learned(key, levels);
+                }
                 manager.as_mut().show();
                 manager.set_settled(true);
             });
@@ -720,6 +758,8 @@ impl ffi::Manager {
                     Ok(found) => json!({
                         "name": name,
                         "capabilities": found.capabilities.join(", "),
+                        "thinks": found.capabilities.iter().any(|what| what == "thinking"),
+                        "thinking": found.levels(),
                         "parameters": found.parameters,
                         "system": found.system,
                         "modelfile": found.modelfile,

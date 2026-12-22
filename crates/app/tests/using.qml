@@ -26,7 +26,7 @@ Main {
 
     // Each waits for its condition, then acts.
     readonly property var steps: [
-        [() => models.length === 2, () => {
+        [() => models.length === 2 && models.some(model => model.thinking), () => {
             check("the running model", row("qwen3:8b").running.length, 1);
             check("only what makes sense is offered", [row("qwen3:8b").runButton.enabled, row("qwen3:8b").stopButton.enabled], [false, true]);
             check("the window opens at the top", table.atYBeginning, true);
@@ -38,7 +38,10 @@ Main {
             check("sorted by size", names(), ["nomic-embed-text", "qwen3"]);
             sortBy("running");
             check("what runs comes first", names(), ["qwen3", "nomic-embed-text"]);
-            check("the capabilities", capabilities, ["completion", "tools", "embedding"]);
+            check("the capabilities", capabilities, ["completion", "tools", "thinking", "embedding"]);
+            check("the levels of thinking", rows.map(levelsOf), ["off · low* · high", ""]);
+            sortBy("can_thinking");
+            check("what can think comes first", names(), ["qwen3", "nomic-embed-text"]);
             sortBy("can_embedding");
             check("what can do it comes first", names(), ["nomic-embed-text", "qwen3"]);
             sortBy("running");
@@ -136,9 +139,12 @@ Main {
             hostDialog.show(hosts[0]);
             check("both sides say so", hostDialog.shareBox.currentText, "Absent");
             hostDialog.close();
-            detailsDialog.show(models[0]);
+            detailsDialog.show(models.find(model => model.name === "qwen3:8b"));
         }],
-        [() => detailsDialog.about.modelfile?.startsWith("FROM /m/"), () => Qt.exit(0)]
+        [() => detailsDialog.about.modelfile?.startsWith("FROM /m/"), () => {
+            check("the levels in the details", detailsDialog.levels, "off, low (default), high");
+            Qt.exit(0);
+        }]
     ]
 
     Timer {

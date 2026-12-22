@@ -81,6 +81,34 @@ fn an_embedding_model_is_loaded_through_embed() {
 }
 
 #[test]
+fn reads_how_much_a_model_can_think() {
+    let ask = |answer| Host::new(&common::serve(answer).address).unwrap().describe("x").unwrap();
+    let levels = ask(common::healthy).levels();
+    assert_eq!((levels.levels.join(" "), levels.default.as_str()), ("off low high".into(), "low"));
+    let levels = ask(|_| ("200 OK", r#"{"thinking":{"values":[false,true],"default":true}}"#));
+    assert_eq!(levels.levels().levels, ["off", "on"]);
+    // What Ollama says goes before the template.
+    let both = ask(|_| {
+        (
+            "200 OK",
+            r#"{"template":"enable_thinking","thinking":{"values":["low"],"default":"low"}}"#,
+        )
+    });
+    assert_eq!((both.levels().levels, both.levels().from_template), (vec!["low".into()], false));
+    let template = ask(|_| ("200 OK", r#"{"template":"enable_thinking"}"#)).levels();
+    assert_eq!((template.levels.join(" "), template.from_template), ("off on".into(), true));
+    // An older host does not say, and a newer one may say it in another way.
+    for about in [
+        ask(|_| ("200 OK", r#"{"system":"s"}"#)),
+        ask(|_| ("200 OK", r#"{"system":"s","thinking":null}"#)),
+        ask(|_| ("200 OK", r#"{"system":"s","thinking":["low"]}"#)),
+        ask(|_| ("200 OK", r#"{"system":"s","thinking":{"values":7,"default":{}}}"#)),
+    ] {
+        assert_eq!((about.system.as_str(), about.levels()), ("s", Default::default()));
+    }
+}
+
+#[test]
 fn copies_and_deletes() {
     let fake = common::serve(common::healthy);
     let host = Host::new(&fake.address).unwrap();

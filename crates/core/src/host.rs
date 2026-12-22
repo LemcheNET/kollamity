@@ -1,7 +1,7 @@
 //! The client for one Ollama server.
 
-use crate::{Error, modelfile::Recipe};
-use serde::{Deserialize, de::DeserializeOwned};
+use crate::{Error, modelfile::Recipe, template};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -105,6 +105,39 @@ pub struct Description {
     /// What it can do.
     #[serde(default)]
     pub capabilities: Vec<String>,
+    /// As the host sent it, so that a form not known here spoils nothing else. See
+    /// [`Description::levels`].
+    #[serde(default)]
+    thinking: Value,
+}
+
+/// How much a model can be asked to think.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Levels {
+    /// `off`, `on` or the model's own names, in the host's order. Empty if the host does not say.
+    pub levels: Vec<String>,
+    /// The one used when nothing is asked for. Empty if the host does not say.
+    pub default: String,
+    /// Ollama does not say; this is what the model's own template accepts.
+    pub from_template: bool,
+}
+
+impl Description {
+    /// How much it can be asked to think.
+    pub fn levels(&self) -> Levels {
+        let name = |level: &Value| match level {
+            Value::Bool(on) => Some(if *on { "on" } else { "off" }.to_owned()),
+            Value::String(name) => Some(name.clone()),
+            _ => None,
+        };
+        let levels = self.thinking["values"].as_array();
+        let levels: Vec<_> = levels.into_iter().flatten().filter_map(name).collect();
+        if levels.is_empty() {
+            return template::levels(&self.template);
+        }
+        let default = name(&self.thinking["default"]).unwrap_or_default();
+        Levels { levels, default, from_template: false }
+    }
 }
 
 /// How far a pull or a build has come.

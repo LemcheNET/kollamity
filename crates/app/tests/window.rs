@@ -49,7 +49,7 @@ fn asks_the_host_for_its_models() {
     run(&fake.address, home.path());
     assert_eq!(
         fake.asked.lock().unwrap().iter().map(|a| a.0.as_str()).collect::<Vec<_>>(),
-        ["GET /api/version", "GET /api/tags", "GET /api/ps"]
+        ["GET /api/version", "GET /api/tags", "GET /api/ps", "POST /api/show"]
     );
 }
 

@@ -9,6 +9,15 @@ Kirigami.Dialog {
     required property var manager
     readonly property var about: JSON.parse(manager.details)
 
+    readonly property string levels: {
+        if (!about.thinks)
+            return "";
+        const levels = about.thinking.levels.map(level => level === about.thinking.default ? qsTr("%1 (default)").arg(level) : level);
+        if (levels.length === 0)
+            return qsTr("The host does not say");
+        return levels.join(", ") + (about.thinking.from_template ? "\n" + qsTr("Read from the model's template: Ollama does not say.") : "");
+    }
+
     function show(model: var): void {
         manager.describe(model.hosts[0].address, model.name);
         open();
@@ -41,6 +50,7 @@ Kirigami.Dialog {
         Repeater {
             model: [
                 { title: qsTr("Capabilities"), text: dialog.about.capabilities },
+                { title: qsTr("Thinking levels"), text: dialog.levels },
                 { title: qsTr("Parameters"), text: dialog.about.parameters },
                 { title: qsTr("System prompt"), text: dialog.about.system },
                 { title: qsTr("Modelfile"), text: dialog.about.modelfile }

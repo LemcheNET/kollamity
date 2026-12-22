@@ -116,6 +116,7 @@ Remote hosts have no meters because the Ollama API documents no host statistics.
 | ID | Requirement |
 | :-- | :-- |
 | M1 | One table of models across hosts: name, version (tag and digest), parameter size, quantisation, size, date, where it runs, update, and a column for each capability that a host reports. Sort by any column; filter by name and by running |
+| M12 | For models that can think, the levels that the host reports and the default, in the table and the details. What Ollama does not report is read from the model's template and marked as such. No model is loaded to find out |
 | M2 | Details: parameters, template, system prompt, licence, capabilities, Modelfile (read-only) |
 | M3 | Pull a model to one or more hosts, with progress and cancel. The name is typed or pasted, or found by searching Hugging Face's public API |
 | M4 | Update: pull the selected models again. The result says "updated" or "already current" by comparing digests before and after |

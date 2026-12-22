@@ -13,6 +13,10 @@ graphical front to the `ollama` commands. [docs/SPEC.md](docs/SPEC.md) says what
 | | Model map: which models use the same weights, and what each really adds on disk |
 
 A column for each capability shows what a model can do; `?` means that the host does not say.
+**Thinking** shows how much a model can be asked to think, with a star at the default, such as
+`off · low · medium* · xhigh`. Where Ollama does not say, the levels are read from the model's template
+and shown in italics. `✓ ?` means that the template does not say either.
+The level is chosen by the program that sends the prompt, not in Kollamity.
 
 Files are shown in GB, as `ollama list` does, and memory in GiB, as Plasma does.
 
@@ -109,11 +113,13 @@ Tested on 2026-12-22 on Kubuntu 26.04, amd64.
 | Client, Modelfile, settings, meters | `make test`, pretend hosts | Passed |
 | Daily look for a new Ollama: switching it on, asking once, the last result kept and its age | `make test`, pretend site and times | Passed |
 | Daily look for a new Ollama over real days, against the real GitHub | | **Untested** |
-| Window: sort, check for updates, stop, search, pull, build, copy, remove, add a host | `make test`, script in the real window, offscreen | Passed |
+| Window: sort, levels of thinking, check for updates, stop, search, pull, build, copy, remove, add a host | `make test`, script in the real window, offscreen | Passed |
 | Model map and the space a removal frees, in the window | `make test`, pretend host | Passed |
 | Model map of a real host with 44 models | Compared with Ollama's own files: at most 18 kB off for each model; 1 model could not be read | Passed |
 | Build from a GGUF file, derive, run, stop, copy, remove | `crates/core/tests/live.rs`, Ollama 0.40.21 made for it, an embedding model on the CPU | Passed |
 | Two real hosts with a shared store, shown | Offscreen picture; nothing was changed on them | Passed |
+| Levels of thinking, 27 models that can think on Ollama 0.40.21 | Offscreen picture of the table; nothing was changed on the host | Passed; for 13 of them read from the template |
+| Whether a model accepts the levels read from its template | | **Untested** |
 | Libraries: advisories, licences, sources | `make audit` | Passed |
 | `.deb`, nfpm 2.49.0 | Contents, `apt-get install -s`, unpacked program offscreen | Passed |
 | Update check against the real registries and GitHub, 40 models | Offscreen, by hand | Passed; one model's repository no longer answers for it |
