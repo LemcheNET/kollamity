@@ -159,7 +159,9 @@ Tested on 2026-12-22 on Kubuntu 26.04, amd64.
 | Release 0.1.0 | Published by the `Release` workflow, started by hand. Checksum compared; provenance record read, its signature not verified | Passed |
 | Installing 0.1.0 from the apt repository | The steps under Install in a clean Ubuntu 26.04 container; window opened offscreen, package removed | Passed |
 | 0.1.0 from the apt repository on a desktop | 2026-12-23, in the same virtual machine as the Flatpak; opened by its command, pretend host | Passed |
-| Release 0.2.0, started by raising `VERSION`, and installing it from the apt repository | | **Untested** |
+| Release 0.2.0 | 2026-12-23, published by the `Release` workflow after `VERSION` was raised, and added to the apt repository at once. Checksums compared; provenance record read, its signature not verified | Passed |
+| Upgrading 0.1.0 to 0.2.0 from the apt repository | 2026-12-23, in a clean Ubuntu 26.04 container; window opened offscreen, package removed | Passed |
+| 0.2.0 on a desktop | | **Untested** |
 | Updating a model | Pretend host only | **Untested** |
 | A successful pull from a real registry | Only a failing one was tried | **Untested** |
 | Hugging Face search from the window | Pretend site; the real answers were looked at by hand | **Untested** |
