@@ -9,6 +9,13 @@ bridge and the QML. Tests use a pretend host and never touch a real Ollama.
 The tests need `qml6-module-qttest` besides the packages in [README.md](README.md#build), and
 `shellcheck`. `make audit` needs `cargo-deny`, and `make deb` needs `nfpm`.
 
+Qt's QML compiler is run through `tools/qt/`, which `.cargo/config.toml` names in `QMAKE`. It makes byte
+code only, because the C++ that it makes otherwise ties the package to one exact version of Qt. If you
+set `QMAKE` yourself, that is lost, and `make deb` refuses to build the package.
+
+Run the tests without `QML_DISABLE_DISK_CACHE` in the environment. With it, Qt ignores the byte code, and
+the tests do not see faults in it.
+
 ## Open the pull request
 
 Push a branch and open a pull request to `main`. These checks run on it:

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Qt's qmlcachegen, writing byte code only. By default it also turns the QML into C++ that uses Qt's
+# private interface, which ties the package to one exact version of Qt. CXX-Qt has no setting for it.
+#
+# Another version of Qt ignores the byte code and reads the QML itself, which is also in the program.
+real=$("$(dirname "$0")/qmake6" -query QT_HOST_LIBEXECS)/qmlcachegen
+case " $* " in
+  *" --resource-path "*) exec "$real" --only-bytecode "$@" ;;  # one QML file
+  *) exec "$real" "$@" ;;  # the list of all files, or --help
+esac
