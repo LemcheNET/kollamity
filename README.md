@@ -82,7 +82,8 @@ flatpak install --user dist/kollamity_*_x86_64.flatpak
 
 It may use the network and the display, but not your files. **Choose a GGUF file** and **Import Modelfile** open the
 desktop's file chooser, which hands over the chosen file only; a path typed by hand is not found. Its
-settings are its own, in `~/.var/app/net.lemche.kollamity/config/kollamity/config.toml`.
+settings are its own, in `~/.var/app/net.lemche.kollamity/config/kollamity/config.toml`. If the `.deb` is
+installed too, the menu shows Kollamity once and opens the Flatpak; the command `kollamity` opens the `.deb`'s.
 
 ## Usage
 
@@ -150,11 +151,14 @@ Tested on 2026-12-22 on Kubuntu 26.04, amd64.
 | Installed `.deb` after an upgrade of Qt | | **Untested** |
 | Update check against the real registries and GitHub, 40 models | Offscreen, by hand | Passed; one model's repository no longer answers for it |
 | Flatpak: window, meters, a host on this computer | Built with this computer's Rust instead of Flathub's, and KDE's SDK 6.11 as the runtime; run in its sandbox, offscreen, pretend host | Passed |
-| Flatpak: file chooser, a desktop, search and update check | | **Untested** |
+| Flatpak on a desktop: installed with its runtime from Flathub, found and opened from the menu, icons | 2026-12-23, Plasma 6.6.7 in a clean virtual machine, pretend host | Passed |
+| Flatpak: import and export a Modelfile, build from a GGUF file, all through the file chooser | The same virtual machine; the file that the host received compared by sha256 | Passed |
+| Flatpak: search and update check | The same virtual machine, one of each, against the real sites | Passed |
 | `make test`, `make audit`, the `.deb` installed, opened and removed | GitHub Actions, Ubuntu 26.04, offscreen | Passed |
 | When the `Release` workflow publishes | Its version step run by hand in a scratch repository | Passed |
 | Release 0.1.0 | Published by the `Release` workflow, started by hand. Checksum compared; provenance record read, its signature not verified | Passed |
 | Installing 0.1.0 from the apt repository | The steps under Install in a clean Ubuntu 26.04 container; window opened offscreen, package removed | Passed |
+| 0.1.0 from the apt repository on a desktop | 2026-12-23, in the same virtual machine as the Flatpak; opened by its command, pretend host | Passed |
 | A release started by raising `VERSION` | | **Untested** |
 | Updating a model | Pretend host only | **Untested** |
 | A successful pull from a real registry | Only a failing one was tried | **Untested** |
