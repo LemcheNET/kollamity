@@ -7,7 +7,8 @@
 bridge and the QML. Tests use a pretend host and never touch a real Ollama.
 
 The tests need `qml6-module-qttest` besides the packages in [README.md](README.md#build), and
-`shellcheck`. `make audit` needs `cargo-deny`, and `make deb` needs `nfpm`.
+`shellcheck`. `make audit` needs `cargo-deny`, `make deb` needs `nfpm`, and
+`make flatpak` needs `flatpak-builder`.
 
 Qt's QML compiler is run through `tools/qt/`, which `.cargo/config.toml` names in `QMAKE`. It makes byte
 code only, because the C++ that it makes otherwise ties the package to one exact version of Qt. If you
@@ -26,10 +27,11 @@ Push a branch and open a pull request to `main`. These checks run on it:
 | `test` | `make test`, on Ubuntu 26.04 |
 | `audit` | `make audit`; also every week, since a library can get an advisory at any time |
 | `Build and smoke-test .deb` | `make deb`, installs the package with apt, opens the window offscreen, removes the package |
+| `Build and smoke-test Flatpak` | `make flatpak`, installs the bundle, opens the window offscreen in its sandbox |
 | `dependency-review` | No new dependency with a known vulnerability |
 | `analyze (actions)`, `analyze (python)`, `analyze (rust)` | CodeQL code scanning |
 
-All of them are required. `main` also takes only signed commits, a linear history (squash or rebase)
+All of them are required, except the Flatpak one. `main` also takes only signed commits, a linear history (squash or rebase)
 and resolved conversations, and release tags cannot be moved or deleted.
 
 Forgot a sign-off? `git rebase --signoff origin/main && git push --force-with-lease`.
@@ -59,7 +61,8 @@ pictures show the real window with pretend hosts. Never use a picture of real on
 
 ## Releasing (maintainers)
 
-Raise `VERSION` in a pull request, and the version in `Cargo.toml` with it. When a push to `main`
+Raise `VERSION` in a pull request, and with it the version in `Cargo.toml` and
+a `<release>` in `packaging/net.lemche.kollamity.metainfo.xml`. When a push to `main`
 changes `VERSION`, the `Release` workflow builds the `.deb`, attests its build provenance, creates the
 release `v<VERSION>` and asks products.lemche.net to add it to the apt repository. A push that leaves
 `VERSION` alone never releases, even when that version has no release yet.

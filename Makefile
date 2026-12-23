@@ -4,6 +4,7 @@
 #   make run        open the window (HOST=<address> chooses another host)
 #   make audit      known security holes, licences and origin of every library; needs cargo-deny
 #   make deb        build dist/kollamity_<VERSION>_amd64.deb for this Ubuntu release; needs nfpm
+#   make flatpak    build dist/kollamity_<VERSION>_x86_64.flatpak; needs flatpak-builder
 #   make install, make uninstall
 #                   put it in your own application menu, or take it out; no sudo
 
@@ -12,11 +13,11 @@ HOST   ?=
 PREFIX ?= $(HOME)/.local
 ENTRY  := $(PREFIX)/share/applications/net.lemche.kollamity.desktop
 
-.PHONY: help test run audit deb install uninstall
+.PHONY: help test run audit deb flatpak install uninstall
 .DEFAULT_GOAL := help
 
 help:
-	@sed -n '3,8s/^#   //p' Makefile
+	@sed -n '3,10s/^#   //p' Makefile
 
 test:
 	cargo fmt --check
@@ -33,6 +34,9 @@ audit:
 
 deb:
 	tools/build-deb.sh
+
+flatpak:
+	tools/build-flatpak.sh
 
 install:
 	cargo build --locked --release -p kollamity
