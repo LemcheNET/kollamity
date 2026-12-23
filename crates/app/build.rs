@@ -3,6 +3,8 @@
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
 
 fn main() {
+    // Chosen by .cargo/config.toml; Cargo does not see by itself that they changed.
+    println!("cargo::rerun-if-changed=../../tools/qt");
     CxxQtBuilder::new_qml_module(QmlModule::new("net.lemche.kollamity").qml_files([
         "qml/Main.qml",
         "qml/PlainLabel.qml",

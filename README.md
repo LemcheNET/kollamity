@@ -38,7 +38,8 @@ templates and licences; what cannot be told is shown as not known.
 
 ## Install
 
-For Kubuntu 26.04 on amd64. The package fits only the Ubuntu release it is built on. Add the
+For Kubuntu 26.04 on amd64. Version 0.1.0 needs exactly the Qt it was built with, 6.10.2; later versions
+also take a newer Qt 6. Other Ubuntu releases are not tested. Add the
 [repository of all LemcheNET products](https://products.lemche.net/#apt) once, then install:
 
 ```bash
@@ -123,6 +124,8 @@ Tested on 2026-12-22 on Kubuntu 26.04, amd64.
 | Whether a model accepts the levels read from its template | | **Untested** |
 | Libraries: advisories, licences, sources | `make audit` | Passed |
 | `.deb`, nfpm 2.49.0 | Contents, `apt-get install -s`, unpacked program offscreen | Passed |
+| The program built with Qt 6.10.2, on Qt 6.11.3 | 2026-12-23, in KDE's Flatpak SDK 6.11, offscreen, no host answering | Passed; the window opened |
+| Installed `.deb` after an upgrade of Qt | | **Untested** |
 | Update check against the real registries and GitHub, 40 models | Offscreen, by hand | Passed; one model's repository no longer answers for it |
 | `make test`, `make audit`, the `.deb` installed, opened and removed | GitHub Actions, Ubuntu 26.04, offscreen | Passed |
 | When the `Release` workflow publishes | Its version step run by hand in a scratch repository | Passed |

@@ -22,7 +22,7 @@ test:
 	cargo fmt --check
 	cargo clippy --locked --workspace --all-targets -- -D warnings
 	cargo test --locked --workspace
-	@if command -v shellcheck > /dev/null; then shellcheck -S warning tools/*.sh && echo "shellcheck clean"; \
+	@if command -v shellcheck > /dev/null; then shellcheck -S warning tools/*.sh tools/qt/* && echo "shellcheck clean"; \
 	 else echo "shellcheck not installed: sudo apt install shellcheck"; fi
 
 run:

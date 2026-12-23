@@ -1,0 +1,4 @@
+# CXX-Qt finds Qt through the program that QMAKE names. This one makes Qt's QML compiler write byte
+# code only; tools/qt/qmlcachegen says why. A QMAKE that is already set wins.
+[env]
+QMAKE = { value = "tools/qt/qmake6", relative = true }

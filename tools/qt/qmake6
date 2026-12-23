@@ -1,0 +1,10 @@
+#!/bin/sh
+# The system's qmake6, but CXX-Qt finds the qmlcachegen in this folder before Qt's own. It looks in
+# QT_HOST_LIBEXECS/get first, and in QT_HOST_LIBEXECS for every tool that is not there.
+if [ "$*" = "-query QT_HOST_LIBEXECS/get" ]; then
+  cd "$(dirname "$0")" && pwd
+elif command -v qmake6 > /dev/null; then
+  exec qmake6 "$@"
+else
+  exec qmake "$@"  # its name in KDE's Flatpak SDK
+fi
