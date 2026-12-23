@@ -38,8 +38,8 @@ templates and licences; what cannot be told is shown as not known.
 
 ## Install
 
-For Kubuntu 26.04 on amd64. Version 0.1.0 needs exactly the Qt it was built with, 6.10.2; later versions
-also take a newer Qt 6. Other Ubuntu releases are not tested. Add the
+For Kubuntu 26.04 on amd64, with its Qt 6.10.2 or a newer Qt 6; version 0.1.0 takes 6.10.2 only.
+Other Ubuntu releases are not tested. Add the
 [repository of all LemcheNET products](https://products.lemche.net/#apt) once, then install:
 
 ```bash
@@ -159,11 +159,11 @@ Tested on 2026-12-22 on Kubuntu 26.04, amd64.
 | Release 0.1.0 | Published by the `Release` workflow, started by hand. Checksum compared; provenance record read, its signature not verified | Passed |
 | Installing 0.1.0 from the apt repository | The steps under Install in a clean Ubuntu 26.04 container; window opened offscreen, package removed | Passed |
 | 0.1.0 from the apt repository on a desktop | 2026-12-23, in the same virtual machine as the Flatpak; opened by its command, pretend host | Passed |
-| A release started by raising `VERSION` | | **Untested** |
+| Release 0.2.0, started by raising `VERSION`, and installing it from the apt repository | | **Untested** |
 | Updating a model | Pretend host only | **Untested** |
 | A successful pull from a real registry | Only a failing one was tried | **Untested** |
 | Hugging Face search from the window | Pretend site; the real answers were looked at by hand | **Untested** |
-| Installed `.deb` on a desktop, dark theme, keyboard use | | **Untested** |
+| Dark theme and keyboard use on a desktop | | **Untested** |
 | Host on another computer, HTTPS | | **Untested** |
 | NVIDIA graphics cards | Not read; shown as unavailable | Missing |
 

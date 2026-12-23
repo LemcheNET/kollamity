@@ -52,9 +52,9 @@
   section { padding: 56px 0; border-top: 1px solid var(--line); }
   h2 { font-size: 30px; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 10px; }
   .sub { color: var(--muted); margin: 0 0 32px; max-width: 42em; }
-  #next h3 { font-size: 21px; line-height: 1.3; margin: 48px 0 8px; }
-  #next h3 + .sub { margin-bottom: 0; }
-  #next figure { margin-top: 24px; }
+  #new h3 { font-size: 21px; line-height: 1.3; margin: 48px 0 8px; }
+  #new h3 + .sub { margin-bottom: 0; }
+  #new figure { margin-top: 24px; }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
   .card h3 { margin: 0 0 8px; font-size: 18px; }
@@ -122,14 +122,14 @@
       <a class="btn primary" href="#install">Install with apt</a>
       <a class="btn secondary" href="https://github.com/LemcheNET/kollamity">Source on GitHub</a>
     </div>
-    <p class="note">Version 0.1.0, the first release. For Kubuntu 26.04 on amd64.</p>
+    <p class="note">Version 0.2.0. For Kubuntu 26.04 on amd64.</p>
     <figure>
       <picture>
         <source srcset="window-dark.png" media="(prefers-color-scheme: dark)">
-        <img src="window.png" width="2480" height="1600"
-             alt="The Kollamity window: meters for this computer, a card for each of three hosts with the model it runs, a table of models with their capabilities, size and update state, and a pull in progress.">
+        <img src="window.png" width="2800" height="1686"
+             alt="The Kollamity window: meters for this computer, a card for each of three hosts with the model it runs, a table of models with their capabilities, levels of thinking, size and update state, and a pull in progress.">
       </picture>
-      <figcaption>Version 0.1.0 with sample hosts and models.</figcaption>
+      <figcaption>Version 0.2.0 with sample hosts and models.</figcaption>
     </figure>
   </div>
 </div>
@@ -169,14 +169,14 @@
   </div>
 </section>
 
-<section id="next">
+<section id="new">
   <div class="wrap">
-    <h2>In the next version</h2>
-    <p class="sub">Not in 0.1.0, but already in the source on GitHub, together with an optional daily look for a new
-      Ollama.</p>
+    <h2>New in 0.2.0</h2>
+    <p class="sub">Two additions to the window are shown below. Kollamity can also look for a new Ollama once a day, if you
+      switch that on, and the package no longer needs one exact version of Qt.</p>
 
     <h3>How much a model can be asked to think</h3>
-    <p class="sub">The Thinking column will show the levels a model can be asked for instead of a tick, with a star at the
+    <p class="sub">The Thinking column shows the levels a model can be asked for instead of a tick, with a star at the
       default. Where Ollama does not say, Kollamity reads them from the model's template and shows them in italics.
       The program that sends the prompt chooses the level, not Kollamity.</p>
     <figure>
@@ -190,8 +190,8 @@
 
     <h3>What a model really takes on disk</h3>
     <p class="sub">Ollama keeps shared weights once, but counts them in the size of every model that uses them. The
-      model map draws which models share their weights and what each one adds. Before you remove a model, Kollamity will
-      say how much space that frees.</p>
+      model map draws which models share their weights and what each one adds. Before you remove a model, Kollamity
+      says how much space that frees.</p>
     <figure>
       <picture>
         <source srcset="map-dark.png" media="(prefers-color-scheme: dark)">
@@ -227,7 +227,7 @@ sudo apt install /tmp/lemchenet-archive-keyring.deb</code></pre></li>
   <div class="wrap">
     <h2>What it connects to</h2>
     <p class="sub">There is no telemetry and no account. Kollamity contacts your own hosts, and these sites only when
-      you ask for something that needs them.</p>
+      you ask for something that needs them, or switch on the daily look for a new Ollama.</p>
     <div class="table">
       <table>
         <thead><tr><th scope="col">When</th><th scope="col">Where</th></tr></thead>
@@ -236,6 +236,8 @@ sudo apt install /tmp/lemchenet-archive-keyring.deb</code></pre></li>
           <tr><td>You search for a model</td><td><code>huggingface.co</code></td></tr>
           <tr><td>You check for updates</td><td><code>registry.ollama.ai</code>, <code>huggingface.co</code> and <code>api.github.com</code>. The registries
             are asked for the names of your models, except those known to be built on the host</td></tr>
+          <tr><td>Once a day while the window is open, if you switch it on</td><td><code>api.github.com</code>, for Ollama's latest release. Never about
+            your models. While it does not answer, it is asked again once an hour</td></tr>
         </tbody>
       </table>
     </div>
