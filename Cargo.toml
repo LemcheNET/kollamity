@@ -26,3 +26,12 @@ ureq = { version = "3.6", default-features = false, features = ["json", "rustls"
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
+
+# A window that opens fast and a package that is small to download. One code generation unit and
+# whole-program optimisation let the linker drop what the window never calls; the symbols stay in a
+# separate file for the .deb, so a crash backtrace can still be read.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

@@ -10,7 +10,7 @@ use kollamity_core::{
     Error, Host,
     config::{Config, Entry},
     families,
-    host::{Levels, Progress},
+    host::{self, Levels, Progress},
     hub,
     meters::Meters,
     modelfile::Recipe,
@@ -282,15 +282,45 @@ fn answer_error(what: serde_json::Error) -> Error {
     Error::Answer(what.to_string())
 }
 
+/// The websites, or what stands in for all of them in the tests.
+fn sites() -> Sites {
+    match std::env::var("KOLLAMITY_TEST_HUB") {
+        Ok(site) => Sites { ollama: site.clone(), hugging_face: site.clone(), github: site },
+        Err(_) => Sites::default(),
+    }
+}
+
+/// One agent for all the registry calls in one check, so that its connections are reused.
+fn hub_agent() -> kollamity_core::host::SharedAgent {
+    host::agent(Some(Duration::from_secs(20)))
+}
+
 impl ffi::Manager {
-    /// Tells QML what changed. Setting a property to what it was does nothing.
+    /// Tells QML what changed, one property at a time and only what differs. QML re-reads a property
+    /// it is told about, and rebuilding all three lists on every progress tick is what made the
+    /// window rebuild every row five times a second.
     fn show(mut self: Pin<&mut Self>) {
-        let state = &self.rust().state;
-        let (hosts, models, jobs) =
-            (text(&state.hosts()), text(&state.models()), text(&state.jobs()));
-        self.as_mut().set_hosts(hosts);
-        self.as_mut().set_models(models);
-        self.set_jobs(jobs);
+        let (hosts, models, jobs) = {
+            let state = &self.rust().state;
+            (text(&state.hosts()), text(&state.models()), text(&state.jobs()))
+        };
+        if self.hosts() != &hosts {
+            self.as_mut().set_hosts(hosts);
+        }
+        if self.models() != &models {
+            self.as_mut().set_models(models);
+        }
+        if self.jobs() != &jobs {
+            self.set_jobs(jobs);
+        }
+    }
+
+    /// Sets only `jobs`: what a progress tick has changed and nothing else.
+    fn tell_jobs(self: Pin<&mut Self>) {
+        let jobs = text(&self.rust().state.jobs());
+        if self.jobs() != &jobs {
+            self.set_jobs(jobs);
+        }
     }
 
     fn poll(mut self: Pin<&mut Self>) {
@@ -310,9 +340,11 @@ impl ffi::Manager {
     fn look_for_ollama(mut self: Pin<&mut Self>, now: u64) {
         self.as_mut().rust_mut().state.ask_ollama(now);
         let qt = self.qt_thread();
+        // One agent for the whole check: a fresh one per call would mean a fresh handshake each time.
+        let (sites, agent) = (sites(), hub_agent());
         thread::spawn(move || {
             // Without an answer the card keeps the last one and says how old it is.
-            let Ok(latest) = updates::latest_ollama(&sites()) else { return };
+            let Ok(latest) = updates::latest_ollama(&sites, &agent) else { return };
             let _ = qt.queue(move |mut manager| {
                 manager.as_mut().rust_mut().state.ollama_is(latest, updates::now());
                 manager.show();
@@ -351,7 +383,7 @@ impl ffi::Manager {
     }
 
     /// Asks a host how much its models can think. It tells this for one model at a time only, so each
-    /// is asked about once.
+    /// is asked about once. The questions run on a few threads at once, like [`families::read`].
     fn learn(mut self: Pin<&mut Self>, address: String) {
         let unknown = self.as_mut().rust_mut().state.unknown_levels(&address);
         if unknown.is_empty() {
@@ -360,24 +392,40 @@ impl ffi::Manager {
         }
         let qt = self.qt_thread();
         thread::spawn(move || {
-            let host = Host::new(&address);
-            let mut gone = false;
-            let mut answers = Vec::new();
-            for (name, key) in unknown {
-                let levels = match &host {
-                    Ok(host) if !gone => match host.describe(&name) {
-                        Ok(about) => Some(about.levels()),
-                        // The host answers, but not about this one: asking again would not help.
-                        Err(Error::Status(..) | Error::Answer(_)) => Some(Levels::default()),
-                        Err(_) => {
-                            gone = true;
-                            None
+            let host = match Host::new(&address) {
+                Ok(host) => host,
+                Err(_) => {
+                    // The host is gone: nothing to learn.
+                    let _ = qt.queue(move |manager| manager.set_settled(true));
+                    return;
+                }
+            };
+            let next = AtomicUsize::new(0);
+            let found = Mutex::new(Vec::new());
+            thread::scope(|scope| {
+                for _ in 0..4 {
+                    scope.spawn(|| {
+                        while let Some((name, key)) =
+                            unknown.get(next.fetch_add(1, Ordering::Relaxed))
+                        {
+                            let levels = match host.describe(name) {
+                                Ok(about) => Some(about.levels()),
+                                // The host answers, but not about this one: asking again would not help.
+                                Err(Error::Status(..) | Error::Answer(_)) => {
+                                    Some(Levels::default())
+                                }
+                                // The host is gone: the rest would fail too.
+                                Err(_) => None,
+                            };
+                            found
+                                .lock()
+                                .unwrap_or_else(PoisonError::into_inner)
+                                .push((key.clone(), levels));
                         }
-                    },
-                    _ => None,
-                };
-                answers.push((key, levels));
-            }
+                    });
+                }
+            });
+            let answers = found.into_inner().unwrap_or_else(PoisonError::into_inner);
             let _ = qt.queue(move |mut manager| {
                 for (key, levels) in answers {
                     manager.as_mut().rust_mut().state.learned(key, levels);
@@ -444,7 +492,7 @@ impl ffi::Manager {
                 last = Some((Instant::now(), progress.status.clone()));
                 let _ = qt.queue(move |mut manager| {
                     manager.as_mut().rust_mut().state.progress(id, progress);
-                    manager.show();
+                    manager.tell_jobs();
                 });
             };
             let result = if stop.load(Ordering::Relaxed) {
@@ -687,19 +735,21 @@ impl ffi::Manager {
         self.as_mut().show();
         let qt = self.qt_thread();
         thread::spawn(move || {
-            let sites = sites();
+            // One agent for all of it: the four workers share its connections.
+            let (sites, agent) = (sites(), hub_agent());
             let (ollama, failed) = thread::scope(|scope| {
-                let ollama = scope.spawn(|| updates::latest_ollama(&sites));
+                let ollama = scope.spawn(|| updates::latest_ollama(&sites, &agent));
                 // A few at a time, to be gentle with the registries.
                 let next = AtomicUsize::new(0);
                 let failed = AtomicUsize::new(0);
                 thread::scope(|scope| {
                     for _ in 0..4 {
                         let qt = qt.clone();
-                        let (names, next, failed, sites) = (&names, &next, &failed, &sites);
+                        let (names, next, failed, sites, agent) =
+                            (&names, &next, &failed, &sites, &agent);
                         scope.spawn(move || {
                             while let Some(name) = names.get(next.fetch_add(1, Ordering::Relaxed)) {
-                                let latest = match updates::latest_digest(sites, name) {
+                                let latest = match updates::latest_digest(sites, name, agent) {
                                     Ok(Some(digest)) => Latest::Digest(digest),
                                     Ok(None) => Latest::Absent,
                                     Err(_) => {
@@ -798,12 +848,4 @@ impl ffi::Manager {
 
 fn local(file: &QUrl) -> PathBuf {
     file.to_local_file().map_or_else(PathBuf::new, |path| PathBuf::from(path.to_string()))
-}
-
-/// The websites, or what stands in for all of them in the tests.
-fn sites() -> Sites {
-    match std::env::var("KOLLAMITY_TEST_HUB") {
-        Ok(site) => Sites { ollama: site.clone(), hugging_face: site.clone(), github: site },
-        Err(_) => Sites::default(),
-    }
 }
