@@ -162,6 +162,7 @@ Tested on 2026-12-22 on Kubuntu 26.04, amd64.
 | Release 0.2.0 | 2026-12-23, published by the `Release` workflow after `VERSION` was raised, and added to the apt repository at once. Checksums compared; provenance record read, its signature not verified | Passed |
 | Upgrading 0.1.0 to 0.2.0 from the apt repository | 2026-12-23, in a clean Ubuntu 26.04 container; window opened offscreen, package removed | Passed |
 | 0.2.0 on a desktop | | **Untested** |
+| Release 0.3.0 | | **Untested** |
 | Updating a model | Pretend host only | **Untested** |
 | A successful pull from a real registry | Only a failing one was tried | **Untested** |
 | Hugging Face search from the window | Pretend site; the real answers were looked at by hand | **Untested** |
