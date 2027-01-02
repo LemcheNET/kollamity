@@ -21,6 +21,15 @@
   <url type="vcs-browser">https://github.com/LemcheNET/kollamity</url>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.0" date="2027-01-02">
+      <description>
+        <ul>
+          <li>Faster update checks: Kollamity asks the registries over fewer connections.</li>
+          <li>The window opens faster and the package is about a third smaller to download.</li>
+          <li>A pull in progress no longer rebuilds the model table five times a second.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-23">
       <description>
         <ul>
