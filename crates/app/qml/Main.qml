@@ -17,14 +17,18 @@ Kirigami.ApplicationWindow {
 
     property string sortedBy: "title"
     property bool descending: false
+    // Sorted once, with the keys built once per model. Sorting compares many times, and the "Changed"
+    // column parses a date every time, which is a waste for every comparison.
     readonly property var rows: {
         const words = filter.text.trim().toLowerCase();
         const shown = models.filter(model => model.name.toLowerCase().includes(words) && (!runningOnly.checked || model.hosts.some(host => host.running)));
         const order = descending ? -1 : 1;
-        return shown.sort((a, b) => {
-            const [x, y] = [sortKey(a), sortKey(b)];
-            return x < y ? -order : x > y ? order : a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1;
+        const scored = shown.map(model => ({ model, key: sortKey(model) }));
+        scored.sort((a, b) => {
+            const [x, y] = [a.key, b.key];
+            return x < y ? -order : x > y ? order : a.model.name.toLowerCase() < b.model.name.toLowerCase() ? -1 : 1;
         });
+        return scored.map(entry => entry.model);
     }
     // Everything any model can do, the best known first. Joined, so that it changes only when it differs.
     readonly property string capabilityList: {

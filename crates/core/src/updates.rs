@@ -5,7 +5,7 @@
 
 use crate::{
     Error, Model,
-    host::{agent, check, read},
+    host::{check, read},
     write_whole,
 };
 use serde::{Deserialize, Serialize};
@@ -14,8 +14,9 @@ use std::{
     cmp::Ordering,
     env, fs,
     path::{Path, PathBuf},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{SystemTime, UNIX_EPOCH},
 };
+use ureq::Agent;
 
 const HOUR: u64 = 60 * 60;
 const DAY: u64 = 24 * HOUR;
@@ -51,11 +52,12 @@ pub fn built_here(model: &Model, all: &[Model]) -> bool {
 }
 
 /// The digest of the version the registry has now. `None` if it has no such model.
-pub fn latest_digest(sites: &Sites, name: &str) -> Result<Option<String>, Error> {
+///
+/// Uses `agent` for connection pooling across calls.
+pub fn latest_digest(sites: &Sites, name: &str, agent: &Agent) -> Result<Option<String>, Error> {
     let Some(url) = manifest(sites, name) else { return Ok(None) };
-    let request = agent(Some(Duration::from_secs(20)))
-        .get(url)
-        .header("Accept", "application/vnd.docker.distribution.manifest.v2+json");
+    let request =
+        agent.get(url).header("Accept", "application/vnd.docker.distribution.manifest.v2+json");
     match check(request.call()) {
         Ok(mut response) => {
             let bytes = response.body_mut().read_to_vec();
@@ -87,13 +89,13 @@ fn manifest(sites: &Sites, name: &str) -> Option<String> {
 }
 
 /// The latest stable release of Ollama.
-pub fn latest_ollama(sites: &Sites) -> Result<String, Error> {
+pub fn latest_ollama(sites: &Sites, agent: &Agent) -> Result<String, Error> {
     #[derive(Deserialize)]
     struct Release {
         tag_name: String,
     }
     let url = format!("{}/repos/ollama/ollama/releases/latest", sites.github);
-    let release: Release = read(check(agent(Some(Duration::from_secs(20))).get(url).call())?)?;
+    let release: Release = read(check(agent.get(url).call())?)?;
     Ok(release.tag_name.trim_start_matches('v').to_owned())
 }
 

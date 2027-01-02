@@ -408,7 +408,9 @@ impl<F: FnMut(Progress)> Read for Upload<'_, F> {
 }
 
 /// No proxy from the environment and no redirects: requests go to the host named, only.
-pub(crate) fn agent(timeout: Option<Duration>) -> Agent {
+///
+/// The app holds one of these for a run of registry calls, so that the connections are reused.
+pub fn agent(timeout: Option<Duration>) -> Agent {
     Agent::config_builder()
         .timeout_global(timeout)
         .timeout_connect(Some(TIMEOUT))
@@ -468,6 +470,9 @@ pub fn is_local(address: &str) -> bool {
     name == "localhost"
         || name.parse::<std::net::IpAddr>().is_ok_and(|address| address.is_loopback())
 }
+
+/// Re-exported so that the app can hold one agent for the registry checks.
+pub use ureq::Agent as SharedAgent;
 
 #[cfg(test)]
 mod tests {
